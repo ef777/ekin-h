@@ -1,6 +1,6 @@
 # EKİN-H
 
-Türkçe metni kök ve eklerine kendi içinde ayıran, sabit sözlüğü olmayan deneysel bir dil modeli ve ondan ayrılmış bağımsız bir bölücü (tokenizer).
+Yazımı bozuk Türkçe metinde bile kelimeleri kök ve eklerine ayırabilen, öğrenilmiş bir bölücü ve onun içinden çıktığı deneysel dil modeli.
 
 ```
 Evlerimizden çıkıp buluştuk.  →  Evlerimiz|den ‖ çık|ıp ‖ buluş|tu|k ‖ .
@@ -10,28 +10,31 @@ Kitapçıdaki kitaplarımızı     →  Kitap|çıda|ki ‖ kitap|larımız|ı
 
 `|` ek sınırı, `‖` kelime aşamasının sınırı.
 
+Çalışırken sözlüğe bakmaz, baytları okuyup sınırları tahmin eder. Sınırların yerini ise eğitimde bir Türkçe çözümleyiciden ([zeyrek](https://github.com/obulat/zeyrek)) çıkarılmış kelime listesinden öğrendi.
+
 ## Amaç
 
-Çoğu dil modeli metni sabit bir sözlükteki parçalara böler. Bu sözlükler sık geçen harf dizilerine göre kurulur, Türkçenin kök ve ek yapısını bilmez. Örneğin Bilge-9B'nin tokenizer'ı `Bilgisayarım` kelimesini `Bilg|isay|arım` diye bölüyor.
-
-TÜBİTAK BİLGEM'in Bilge-9B modelini inceledikten sonra şunu merak ettim: Model baytları doğrudan okusa ve nereden böleceğine kendisi karar verse, kökleri daha iyi korur mu? Bu depo o denemenin kodu, modeli ve ölçümleri.
+TÜBİTAK BİLGEM'in Bilge-9B modelini inceledikten sonra şunu merak ettim: Bir dil modeli sabit sözlük yerine baytları doğrudan okusa ve nereden böleceğine kendisi karar verse, Türkçenin köklerini daha iyi korur mu? Bu depo o denemenin kodu, modeli ve ölçümleri.
 
 ## Sonuç
 
-Üç Türkçe derlemdeki (UD BOUN, Kenet, IMST) 52.338 kelimede, insan kontrollü köklerle:
+Ekli kelimede kökü bozmadan, tam yerinden ayırma oranı (UD BOUN, Kenet, IMST; 33.914 ekli kelime):
 
-| | Bilge-9B | EKİN (ek aşaması) |
-|---|---:|---:|
-| Kökü parçalanmayan kelime | %83,3 | **%91,6** |
-| Ekli kelimede kökü tam yerinden ayırma | %16,1 | **%67,6** |
-| Böldüğü kelimelerde kökü kırma (düşük iyi) | %54,7 | **%13,7** |
-| Aynı kelimeyi her cümlede aynı bölme | **%99,7** | %95,8 |
-| Kelime başına parça (düşük iyi) | **1,41** | 1,92 |
-| CPU'da hız | **~2.500 KB/sn** | ~8 KB/sn |
+| | EKİN | zeyrek | Bilge-9B |
+|---|---:|---:|---:|
+| Temiz metin | %67,6 | **%78,9** | %16,1 |
+| Aksansız yazım (`cok guzel`) | **%54,4** | %33,8 | %24,1 |
+| Her kelimede bir yazım hatası | **%41,6** | %3,5 | %30,0 |
+| zeyrek'in çözemediği kelimeler (az: %1,3) | **%59,4** | %0 | %24,7 |
+| Aynı kelimeyi her cümlede aynı bölme | %95,8 | **%100** | %99,7 |
+| CPU'da hız, KB/sn (yaklaşık) | 8 | 11 | **2.500** |
 
-![Kökü parçalanmayan kelimelerin oranı](rapor/kok_korunumu.png)
+![Ekli kelimede kökü tam yerinden ayırma](rapor/kok_ayirma.png)
 
-Kök ve ek ayırmada EKİN, hız ve kararlılıkta Bilge açık farkla önde. **Düzgün bölmenin daha iyi bir dil modeli verdiğini göstermedim.** Kökleri düzeltmek bu modelin tahmin başarısını yaklaşık %6 düşürdü.
+- **Metin temizse zeyrek kullanın.** Öğretmen öğrencisinden daha doğru ve daha kararlı. EKİN'in farkı bozuk yazımda.
+- **Bilge bu iş için yapılmadı.** Tokenizer'ının amacı metni az parçayla ifade etmek. Buradaki fark kötü olduğunu göstermez.
+- **Ezber değil, ama genelleme sınırlı.** Test kelimelerinin %85,5'i eğitim listesindeydi (%69,0). Bilerek saklanan kelimelerde sonuç %65,3, listede hiç olmayanlarda %58,5.
+- **Daha iyi bir dil modeli verdiğini göstermedim.** Ön deneme aleyhte, aşağıda.
 
 Yöntem, örnekler ve sınırlar: [rapor (PDF)](rapor/EKIN_Bilge_tokenizer_raporu.pdf)
 
@@ -52,7 +55,7 @@ b = Bolucu.yukle("ekin_bolucu.safetensors")      # cihaz="cuda" veya "xpu" veril
 b.bol("Bilgisayarım açılmıyor.")                  # kelime gruplarının listesi, her grup ek parçaları
 ```
 
-**Başka modellerde kullanılır mı?** Sıfırdan eğitilecek bir modelin ön bölücüsü olarak veya aramada ve sınıflandırmada kök ve ek ayırmak için evet. Bilge, Qwen, Llama gibi eğitilmiş bir modele doğrudan takılamaz, çünkü onlar kendi sözlüklerindeki parça numaralarıyla eğitildi. EKİN parça numarası değil sınır üretir; klasik bir model için çıkan parçalardan ayrıca sözlük kurmak gerekir.
+**Başka modellerde kullanılır mı?** Yazımı bozuk metinde kök ve ek ayırmak için veya sıfırdan eğitilecek bir modelin ön bölücüsü olarak evet. Bilge, Qwen, Llama gibi eğitilmiş bir modele doğrudan takılamaz, çünkü onlar kendi sözlüklerindeki parça numaralarıyla eğitildi. EKİN parça numarası değil sınır üretir; klasik bir model için çıkan parçalardan ayrıca sözlük kurmak gerekir.
 
 ## Dil modelini denemek
 
@@ -73,7 +76,17 @@ python sohbet.py ekin_h_205m.safetensors
 
 **Düzeltme.** Türkçe çözümleyici zeyrek ile 188 bin kelimelik bir kök ve ek sözlüğü çıkardım ve iki saat boyunca modele doğru sınırları gösteren ek bir kayıp ekledim. Kelimelerin %5'ini bilerek dışarıda bıraktım; model onların ek sınırlarını da 0,90 F1 ile buluyor. Yani ekleri kendi kendine keşfetmedi, öğretildi, ama öğrendiğini görmediği kelimelere taşıyor.
 
-**Bedeli.** Bit/bayt değeri yerel testte 1,124'ten 1,195'e çıktı (düşük iyi).
+**Bedeli.** Bit/bayt değeri (BPB, düşük iyi) yerel testte 1,124'ten 1,195'e çıktı, %6,3 kötüleşti. Aynı 2 saati serbest eğitimle geçiren bir model eğitmediğim için gerçek bedeli bilmiyorum.
+
+**Klasik modelle ön deneme.** Intel Arc A770'te, aynı test metninde:
+
+| | Parametre | Süre | Görülen metin | BPB |
+|---|---:|---:|---:|---:|
+| Klasik Transformer, BPE 32K | 44M | 60 dk | 261 MB | **1,389** |
+| EKİN, kök etiketi yok | 55M | 60 dk | ~60 MB | 1,747 |
+| EKİN, kök etiketi yok | 55M | 240 dk | ~245 MB | 1,504 |
+
+Klasik model önde. Kıyas tam eşit değil: klasik modelin öğrenme hızı sonunda sıfıra indirilmişti, EKİN'inki indirilmemişti. 205M modelin 1,124'ü çok daha fazla hesapla elde edildi, bu tabloyla kıyaslanamaz.
 
 ## Ölçümleri tekrarlamak
 
@@ -82,10 +95,10 @@ pip install -r requirements.txt
 mkdir -p veri/ud      # UD Turkish BOUN, Kenet, IMST dev+test ve English EWT test .conllu dosyaları
 # veri/bilge_tokenizer.json: huggingface.co/BILGEM-AI/Bilge-9B-base içindeki tokenizer.json (erişim izni ister)
 # veri/bpe32k.json: python bpe_egit.py ile üretilir
-python testler/kiyas.py
+python testler/kiyas.py --cihaz cuda      # cpu, cuda veya xpu
 ```
 
-Ölçüm betikleri Intel GPU (`xpu`) için yazıldı; başka cihazda `xpu` geçen yerleri değiştirmek gerekir.
+`testler/` içindeki diğer betikler geliştirme sırasında Intel GPU (`xpu`) için yazıldı; başka cihazda `xpu` geçen yerleri değiştirmek gerekir.
 
 ## Dosyalar
 
@@ -101,7 +114,9 @@ python testler/kiyas.py
 
 ## Eksikler
 
-- Aynı boyut, veri ve süreyle eğitilmiş sabit sözlüklü bir modelle yarışmadı. Asıl soruyu bu deney cevaplayacak.
+- Kök etiketleriyle baştan eğitilmiş bir model, aynı boyut, veri ve süreyle klasik bir modelle yarışmadı.
+- Bozuk yazım testleri yapay. Gerçek forum veya mesaj metninde ölçülmedi.
+- Sınıra karar verirken sağdaki harfleri görmüyor. Ayrı bir araç için bu zorunlu değil; çift yönlü bir sürüm sıradaki adım.
 - Bölünüş her kelimede ideal değil: `göz|l|ük|çül|er|den`, `yılla|r`, `mendi|lle`.
 - Aynı kelime farklı cümlelerde farklı bölünebiliyor.
 - CPU'da Bilge'den yaklaşık 300 kat yavaş.
