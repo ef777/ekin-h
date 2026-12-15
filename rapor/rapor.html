@@ -1,0 +1,71 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>EKİN bölücüsü ve Bilge-9B tokenizer'ı: Türkçe kök ve ek karşılaştırması</title>
+<style>
+@page{size:A4;margin:15mm 20mm 14mm}
+body{font:10.1pt/1.45 "Segoe UI",sans-serif;color:#191919;margin:0}
+h1{font-size:21pt;line-height:1.2;margin:0 0 5pt;font-weight:700}
+h2{font-size:13pt;margin:14pt 0 4pt;break-after:avoid}
+p{margin:0 0 7.5pt} .ust{color:#666;margin-bottom:15pt}
+table{border-collapse:collapse;width:100%;margin:6pt 0 11pt;font-size:9.8pt;break-inside:avoid}
+th,td{text-align:right;padding:4.2pt 6pt;border-bottom:.6pt solid #ddd;vertical-align:top} th{font-weight:600;border-bottom:1pt solid #191919}
+th:first-child,td:first-child{text-align:left;padding-left:0} .sol td,.sol th{text-align:left}
+td b{font-weight:700} code{font:9.6pt Consolas,monospace} img{display:block;width:86%;margin:4pt 0 5pt;break-inside:avoid}
+ul{margin:0 0 8pt;padding-left:15pt} li{margin-bottom:4pt} .not{font-size:9pt;color:#555}
+</style></head><body>
+<h1>EKİN bölücüsü ve Bilge-9B tokenizer'ı: Türkçe kök ve ek karşılaştırması</h1>
+<p class="ust">ef777 · 16 Aralık 2026 · github.com/ef777/ekin-h</p>
+
+<p><b>Sonuç.</b> Kelimeyi kökünden ve ekinden ayırmada EKİN açık farkla önde. Ekli kelimelerin %67,6'sında kökü bozmadan, tam bittiği yerden ayırıyor; Bilge'de bu oran %16,1. Hızda, kararlılıkta ve hazır modellerle kullanılabilirlikte ise Bilge açık farkla önde. Düzgün bölmenin daha iyi bir dil modeli verdiğini gösteremedik: kendi modelimizde kökleri düzeltmek tahmin başarısını yaklaşık %6 düşürdü.</p>
+
+<h2>Karşılaştırılan iki sistem</h2>
+<p><b>Bilge-9B</b>, TÜBİTAK BİLGEM'in dil modeli. Tokenizer'ı 144.000 parçalık sabit bir sözlük kullanıyor. Sık geçen kelimeleri bütün tutuyor, gerisini sözlükteki parçalara bölüyor. Amacı ek bulmak değil, metni az parçayla ifade etmek.</p>
+<p><b>EKİN</b>'in sözlüğü yok. 18 milyon parametreli bir sinir ağı baytları okuyup sınırlara kendisi karar veriyor. İki aşaması var: <i>ek aşaması</i> kelimeyi kök ve eklerine, <i>kelime aşaması</i> bu parçaları kabaca kelime boyunda gruplara ayırıyor. Aşağıda asıl karşılaştırma ek aşamasıyla yapılıyor, çünkü kelimeyi gerçekten bölen o.</p>
+
+<h2>Sonuçlar</h2>
+<table><tr><th>52.338 kelime, 7.404 cümle</th><th>Bilge</th><th>EKİN<br>ek aşaması</th><th>EKİN<br>kelime aşaması</th></tr>
+<tr><td>Kökü parçalanmayan kelime</td><td>%83,3</td><td><b>%91,6</b></td><td>%99,6</td></tr>
+<tr><td>Böldüğü kelimelerde kökü kırma (düşük iyi)</td><td>%54,7</td><td><b>%13,7</b></td><td>%3,0</td></tr>
+<tr><td>Ekli kelimede kökü tam yerinden ayırma</td><td>%16,1</td><td><b>%67,6</b></td><td>%9,9</td></tr>
+<tr><td>Aynı kökün farklı çekimlerinde aynı ilk parça</td><td>%43,5</td><td><b>%77,3</b></td><td>%28,2</td></tr>
+<tr><td>Aynı kelimeyi her cümlede aynı bölme</td><td><b>%99,7</b></td><td>%95,8</td><td>%99,6</td></tr>
+<tr><td>Kelime başına parça, noktalama dahil (düşük iyi)</td><td><b>1,41</b></td><td>1,92</td><td>1,29</td></tr>
+<tr><td>CPU'da hız</td><td><b>yaklaşık 2.500 KB/sn</b></td><td colspan="2" style="text-align:center">yaklaşık 8 KB/sn</td></tr></table>
+<p>Kalın sayı, Bilge ile ek aşamasından iyi olanı gösteriyor. İlk satırdaki 8,3 puanlık farkın %95 güven aralığı 7,9 ile 8,7 puan arası. Üç derlemde de sıralama aynı.</p>
+<p>%83,3 ile %91,6 birbirine yakın görünebilir, ama ikisi farklı şeylerden geliyor. Bilge kelimelerin %70'ini hiç bölmüyor ve bölünmeyen kelimenin kökü de kırılmıyor. Bilge kadar bölüp sınırları rastgele koysaydık kökler %81,3 oranında sağlam kalırdı. Aynı deneme EKİN'in ek aşamasında %61,7 veriyor. Yani EKİN, kelimelerin %61'ini bölmesine rağmen kökü koruyor. Kelime aşamasının %99,6'sını da bu gözle okumak gerekir: çoğu kelimeyi bölmüyor.</p>
+
+<h2>Zor metinlerde</h2>
+<img src="kok_korunumu.png">
+<p>Fark en çok sözlüğün yetmediği yerde açılıyor: nadir kelimeler, Türkçe karakter kullanılmayan yazım, büyük harf ve yazım hatası. Bir istisna var. Her kelimeye bir harf hatası koyduğumuzda kök sınırını tam bulma oranı EKİN'de %72,9'dan %47,6'ya düşüyor; Bilge'de bu oran %50,7. Bilge bozuk kelimeyi ortalama 2,7 parçaya böldüğü için sınırlardan biri çoğu zaman doğru yere denk geliyor, ama kelimelerin %68'inde kökü de kırıyor.</p>
+
+<h2>Örnekler</h2>
+<table class="sol"><tr><th>EKİN, ek aşaması</th><th>Bilge</th></tr>
+<tr><td><code>Evlerimiz|den</code></td><td><code>Ev|lerimizden</code></td></tr>
+<tr><td><code>Bilgisayar|ım</code></td><td><code>Bilg|isay|arım</code></td></tr>
+<tr><td><code>Öğretmen|ler|imiz|in</code></td><td><code>Öğretmen|lerimizin</code></td></tr>
+<tr><td><code>Çekoslovakya|lı|laş|tır|ama|dık|larımız|dan|mış|sınız</code></td><td><code>Çek|oslov|ak|yal|ılaştır|amadık|larımızdan|mış|sınız</code></td></tr>
+<tr><td><code>göz|l|ük|çül|er|den</code> (hatalı)</td><td><code>göz|lük|çü|lerden</code> (daha iyi)</td></tr></table>
+<p>İlk satırda Bilge <code>Ev</code> kökünü ayırıyor, EKİN ise <code>Evlerimiz</code>'i tek parça bırakıyor. Kök sağlam, ama ekler tam ayrılmamış. EKİN'in bölünüşü her kelimede ideal değil.</p>
+<p>Kökün kırıldığı sayılan kelimelerden ikisinden de rastgele 25'er örnek aldık. Bilge'ninkiler çoğunlukla gerçek kırılma: <code>mend|ile</code>, <code>Ş|unc|asını</code>, <code>ins|iyak|ıyla</code>. EKİN'inkilerin bir bölümü ise yapım ekinden ayırma: <code>yorgun|luk</code>, <code>futbol|cu</code>, <code>emek|çi|leri|ne</code>. Derlem kökü "yorgunluk" saydığı için bunlar hata yazıldı. EKİN'in gerçek hataları da var: <code>yılla|r</code>, <code>art|ık|ları|nı</code>, <code>Fırtın|a</code>. <i>Mendille</i> kelimesini ikisi de yanlış bölüyor: Bilge <code>mend|ille</code>, EKİN <code>mendi|lle</code>.</p>
+
+<h2>Nasıl ölçtük</h2>
+<p>Doğru kökler, Universal Dependencies'in üç Türkçe derleminden geliyor: BOUN, Kenet ve IMST (geliştirme ve test bölümleri). Bunların kökleri elle girilmiş veya elle yapılmış işaretlemeden dönüştürülmüş. EKİN'in eğitimindeki etiketler başka bir kaynaktan, Zemberek'in Python uyarlaması olan zeyrek'ten geldi. Hakem ile öğretmen bu yüzden ayrı.</p>
+<p>En az 4 harfli, yalnız harften oluşan kelimeler sayıldı. Kökün sonu, kelimeyle kökün ortak başlangıcı olarak alındı; <i>kulak → kulağı</i> gibi ünsüz değişimleri hesaba katıldı. Kökü kelimeyle eşleşmeyen 631 kelime (<i>ben → bana</i> gibi) elendi. Cümleler iki sisteme de bütün halinde verildi. Eğitim sözlüğünde olmayan 4.965 kelime grafikte ayrıca gösteriliyor.</p>
+<p>Daha önce aynı işi zeyrek'i hakem yaparak ölçmüştük. Ek aşaması orada kökleri %98,5 oranında koruyor görünüyordu. Bağımsız derlemlerde bu %91,6'ya indi. Geçerli saydığımız sayı ikincisi.</p>
+
+<h2>Dil modeline etkisi</h2>
+<p>EKİN bölücüsü 205 milyon parametreli bir dil modelinin içinde eğitildi. Model ilk 8 saatte sınırları serbestçe öğrendi ve kötü böldü: kökleri koruma oranı, aynı sıklıkta rastgele bölmenin bile altındaydı. Ardından 2 saat boyunca 188 bin kelimelik bir ek sözlüğüyle yol gösterdik. Bölme düzeldi, metin tahmini geriledi.</p>
+<img src="bpb.png">
+<p>BPB, modelin bir baytı tahmin etmek için harcadığı ortalama bit sayısı. Ayrı bir metinde de aynı yönde değişti: 1,124'ten 1,195'e. Süre dolduğunda hâlâ düşüyordu, ama eski düzeyine döneceğini bilmiyoruz. Bilge'nin dil modeliyle bir karşılaştırma yapmadık. Bilge yaklaşık 44 kat büyük ve metin üretmede bizimkinden çok ileride olması beklenir.</p>
+
+<h2>Başka bir modelde kullanılabilir mi?</h2>
+<p>Bölücüyü dil modelinden ayırdık. 258.519 baytlık metinde tam modelle birebir aynı sınırları verdi. 73 MB'lık tek dosya olarak CPU'da da çalışıyor.</p>
+<ul><li><b>Evet:</b> sıfırdan eğitilecek bir modelin ön bölücüsü olarak, arama ve metin sınıflandırmada kök ve ek ayırmak için.</li>
+<li><b>Doğrudan hayır:</b> Bilge, Qwen veya Llama gibi eğitilmiş bir modele takılamaz. O modeller kendi sözlüklerindeki parça numaralarıyla eğitildi; tokenizer değişince yeniden eğitim gerekir.</li>
+<li><b>Eksik olan:</b> EKİN parça numarası değil, sınır üretir. Klasik bir modelde kullanmak için çıkan parçalardan ayrıca sözlük kurulmalı.</li></ul>
+
+<h2>Sınırlar ve sıradaki deney</h2>
+<ul><li>Ölçüm köklere bakıyor. Ek dizisinin tamamının doğruluğunu bağımsız bir kaynakla ölçmedik.</li>
+<li>Bilge ek bulmak için tasarlanmadı. Buradaki fark, Bilge'nin kötü bir tokenizer olduğunu göstermez.</li>
+<li>EKİN aynı kelimeyi bağlama göre farklı bölebiliyor ve CPU'da Bilge'den yaklaşık 300 kat yavaş.</li></ul>
+<p>Asıl soruyu tek bir deney cevaplar: aynı boyutta, aynı veriyle ve aynı sürede iki modeli sıfırdan eğitmek, biri EKİN bölücüsüyle, diğeri sabit sözlüklü bir tokenizer'la. Bunu henüz yapmadık.</p>
+<p class="not">Ölçüm kodu <code>testler/kiyas.py</code>, ham sonuçlar <code>rapor/kiyas.json</code>. Bilge: huggingface.co/BILGEM-AI/Bilge-9B-base. Derlemler: universaldependencies.org (CC BY-SA 4.0).</p>
+</body></html>
