@@ -1,6 +1,6 @@
 # EKİN-H
 
-Yazımı bozuk Türkçe metinde bile kelimeleri kök ve eklerine ayırabilen, öğrenilmiş bir bölücü ve onun içinden çıktığı deneysel dil modeli.
+Türkçe kelimeleri kök ve eklerine ayırmayı öğrenen deneysel bir bölücü ve onun içinden çıktığı dil modeli.
 
 ```
 Evlerimizden çıkıp buluştuk.  →  Evlerimiz|den ‖ çık|ıp ‖ buluş|tu|k ‖ .
@@ -20,19 +20,20 @@ TÜBİTAK BİLGEM'in Bilge-9B modelini inceledikten sonra şunu merak ettim: Bir
 
 Ekli kelimede kökü bozmadan, tam yerinden ayırma oranı (UD BOUN, Kenet, IMST; 33.914 ekli kelime):
 
-| | EKİN | zeyrek | Bilge-9B |
-|---|---:|---:|---:|
-| Temiz metin | %67,6 | **%78,9** | %16,1 |
-| Aksansız yazım (`cok guzel`) | **%54,4** | %33,8 | %24,1 |
-| Her kelimede bir yazım hatası | **%41,6** | %3,5 | %30,0 |
-| zeyrek'in çözemediği kelimeler (az: %1,3) | **%59,4** | %0 | %24,7 |
-| Aynı kelimeyi her cümlede aynı bölme | %95,8 | **%100** | %99,7 |
-| CPU'da hız, KB/sn (yaklaşık) | 8 | 11 | **2.500** |
+| | EKİN | zeyrek | düzeltici + zeyrek | Bilge-9B |
+|---|---:|---:|---:|---:|
+| Temiz metin | %67,6 | **%78,9** | – | %16,1 |
+| Aksansız yazım (`cok guzel`) | %54,4 | %33,8 | **%78,5** | %24,1 |
+| Her kelimede bir harf hatası | %41,6 | %3,5 | **%73,3** | %30,0 |
+| Aynı kelimeyi her cümlede aynı bölme | %95,8 | **%100** | – | %99,7 |
+| CPU'da hız, KB/sn (yaklaşık) | 8 | 11 | ölçülmedi | **2.500** |
+
+Düzeltici: aksansız metinde [deasciifier](https://github.com/emres/turkish-deasciifier), harf hatalarında Zemberek'in yazım denetleyicisi ([zemberek-python](https://github.com/Loodos/zemberek-python)).
 
 ![Ekli kelimede kökü tam yerinden ayırma](rapor/kok_ayirma.png)
 
-- **Metin temizse zeyrek kullanın.** Öğretmen öğrencisinden daha doğru ve daha kararlı. EKİN'in farkı bozuk yazımda.
-- **Bilge bu iş için yapılmadı.** Tokenizer'ının amacı metni az parçayla ifade etmek. Buradaki fark kötü olduğunu göstermez.
+- **Klasik araçlar önde.** EKİN bozuk metinde yalnız düzelticisiz zeyrek'i geçiyor. Bu iş için bugün bir araç arıyorsanız düzeltici ve zeyrek kullanın.
+- **Bilge'nin tokenizer'ını açık farkla geçiyor, ama o bu iş için yapılmadı.** Amacı metni az parçayla ifade etmek. Buradaki fark kötü olduğunu göstermez.
 - **Ezber değil, ama genelleme sınırlı.** Test kelimelerinin %85,5'i eğitim listesindeydi (%69,0). Bilerek saklanan kelimelerde sonuç %65,3, listede hiç olmayanlarda %58,5.
 - **Daha iyi bir dil modeli verdiğini göstermedim.** Ön deneme aleyhte, aşağıda.
 
@@ -55,7 +56,7 @@ b = Bolucu.yukle("ekin_bolucu.safetensors")      # cihaz="cuda" veya "xpu" veril
 b.bol("Bilgisayarım açılmıyor.")                  # kelime gruplarının listesi, her grup ek parçaları
 ```
 
-**Başka modellerde kullanılır mı?** Yazımı bozuk metinde kök ve ek ayırmak için veya sıfırdan eğitilecek bir modelin ön bölücüsü olarak evet. Bilge, Qwen, Llama gibi eğitilmiş bir modele doğrudan takılamaz, çünkü onlar kendi sözlüklerindeki parça numaralarıyla eğitildi. EKİN parça numarası değil sınır üretir; klasik bir model için çıkan parçalardan ayrıca sözlük kurmak gerekir.
+**Başka modellerde kullanılır mı?** Sıfırdan eğitilecek bir modelin ön bölücüsü olarak evet. Amaç yalnız kök ve ek ayırmaksa düzeltici ve zeyrek daha iyi sonuç verir. Bilge, Qwen, Llama gibi eğitilmiş bir modele doğrudan takılamaz, çünkü onlar kendi sözlüklerindeki parça numaralarıyla eğitildi. EKİN parça numarası değil sınır üretir; klasik bir model için çıkan parçalardan ayrıca sözlük kurmak gerekir.
 
 ## Dil modelini denemek
 
@@ -96,6 +97,7 @@ mkdir -p veri/ud      # UD Turkish BOUN, Kenet, IMST dev+test ve English EWT tes
 # veri/bilge_tokenizer.json: huggingface.co/BILGEM-AI/Bilge-9B-base içindeki tokenizer.json (erişim izni ister)
 # veri/bpe32k.json: python bpe_egit.py ile üretilir
 python testler/kiyas.py --cihaz cuda      # cpu, cuda veya xpu
+# yazım düzelticili kıyas: adımlar testler/kiyas_duzeltici.py başında
 ```
 
 `testler/` içindeki diğer betikler geliştirme sırasında Intel GPU (`xpu`) için yazıldı; başka cihazda `xpu` geçen yerleri değiştirmek gerekir.
@@ -115,6 +117,7 @@ python testler/kiyas.py --cihaz cuda      # cpu, cuda veya xpu
 ## Eksikler
 
 - Kök etiketleriyle baştan eğitilmiş bir model, aynı boyut, veri ve süreyle klasik bir modelle yarışmadı.
+- Klasik araçlara (düzeltici + zeyrek) karşı gösterilmiş bir üstünlüğü yok.
 - Bozuk yazım testleri yapay. Gerçek forum veya mesaj metninde ölçülmedi.
 - Sınıra karar verirken sağdaki harfleri görmüyor. Ayrı bir araç için bu zorunlu değil; çift yönlü bir sürüm sıradaki adım.
 - Bölünüş her kelimede ideal değil: `göz|l|ük|çül|er|den`, `yılla|r`, `mendi|lle`.

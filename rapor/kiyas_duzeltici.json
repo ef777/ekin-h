@@ -1,0 +1,128 @@
+{
+ "temiz | EKIN": {
+  "n": 52338,
+  "kok_saglam": 91.59119568955634,
+  "bolunen": 61.290076044174405,
+  "bolunende_kok_kirik": 13.71968327202444,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 72.8843545438462,
+  "temiz": 67.5738633012915,
+  "parca_kelime": 1.9518896404142305
+ },
+ "aksansiz | EKIN": {
+  "n": 52338,
+  "kok_saglam": 85.10260231571706,
+  "bolunen": 60.915587145095344,
+  "bolunende_kok_kirik": 24.455805783827866,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 62.00094356313027,
+  "temiz": 54.42000353836174,
+  "parca_kelime": 1.9813901945049486
+ },
+ "aksansiz | deasciifier + EKIN": {
+  "n": 52338,
+  "kok_saglam": 91.5376972754022,
+  "bolunen": 61.20409644999809,
+  "bolunende_kok_kirik": 13.82636655948553,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 72.61308014389338,
+  "temiz": 67.32912661437754,
+  "parca_kelime": 1.9502082616836716
+ },
+ "hatali | EKIN": {
+  "n": 52338,
+  "kok_saglam": 86.20696243647063,
+  "bolunen": 53.03030303030303,
+  "bolunende_kok_kirik": 26.009727976941093,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 47.44648227870496,
+  "temiz": 41.634723123193965,
+  "parca_kelime": 1.811914861095189
+ },
+ "hatali | siklik + EKIN": {
+  "n": 52338,
+  "kok_saglam": 89.56780923994039,
+  "bolunen": 60.367228400015286,
+  "bolunende_kok_kirik": 17.281215382180726,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 67.32617797959544,
+  "temiz": 61.98620038921979,
+  "parca_kelime": 1.9273567962092553
+ },
+ "hatali | zemberek + EKIN": {
+  "n": 52338,
+  "kok_saglam": 88.70228132523215,
+  "bolunen": 61.12384882876686,
+  "bolunende_kok_kirik": 18.483323434716013,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 68.29038155334081,
+  "temiz": 62.505160110868665,
+  "parca_kelime": 1.9495777446597118
+ },
+ "temiz | zeyrek": {
+  "n": 52338,
+  "kok_saglam": 94.72467423287095,
+  "bolunen": 62.852994000534984,
+  "bolunende_kok_kirik": 8.393117704280156,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 82.39959898566964,
+  "temiz": 78.85828861237248,
+  "parca_kelime": 1.993618403454469
+ },
+ "aksansiz | zeyrek": {
+  "n": 52338,
+  "kok_saglam": 96.25511100920937,
+  "bolunen": 29.208223470518554,
+  "bolunende_kok_kirik": 12.82135147510957,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 34.855811759155515,
+  "temiz": 33.82968685498614,
+  "parca_kelime": 1.4078298750429898
+ },
+ "aksansiz | deasciifier + zeyrek": {
+  "n": 52338,
+  "kok_saglam": 94.6921930528488,
+  "bolunen": 62.660017578050365,
+  "bolunende_kok_kirik": 8.470803476139656,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 81.98384148139411,
+  "temiz": 78.46022291678953,
+  "parca_kelime": 1.9897015552753257
+ },
+ "hatali | zeyrek": {
+  "n": 52338,
+  "kok_saglam": 97.56391149833773,
+  "bolunen": 5.535175207306355,
+  "bolunende_kok_kirik": 44.011045909561616,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 4.036681016689273,
+  "temiz": 3.5118240254762045,
+  "parca_kelime": 1.0777446597118727
+ },
+ "hatali | siklik + zeyrek": {
+  "n": 52338,
+  "kok_saglam": 94.57564293629868,
+  "bolunen": 54.476670870113495,
+  "bolunende_kok_kirik": 9.957210998877665,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 68.44665919679188,
+  "temiz": 65.91673055375361,
+  "parca_kelime": 1.8242386029271276
+ },
+ "hatali | zemberek + zeyrek": {
+  "n": 52338,
+  "kok_saglam": 91.38866597882992,
+  "bolunen": 63.06698765715159,
+  "bolunende_kok_kirik": 13.654265632573921,
+  "ekli_n": 33914,
+  "kok_ek_siniri": 77.44589255174854,
+  "temiz": 73.29126614377543,
+  "parca_kelime": 1.9926439680538042
+ },
+ "duzeltici_isabeti": {
+  "aksansiz_ham": 45.94367381252627,
+  "deasciifier": 97.81993962321832,
+  "siklik": 75.85501929764224,
+  "zemberek": 77.5268447399595
+ }
+}

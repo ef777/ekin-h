@@ -4,20 +4,24 @@ import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 K = os.path.dirname(os.path.abspath(__file__)); d = json.load(open(f"{K}/kiyas.json", encoding="utf-8"))
 plt.rcParams.update({"font.family": "Segoe UI", "font.size": 11, "text.color": "#191919", "axes.labelcolor": "#666666", "xtick.color": "#666666", "ytick.color": "#191919"})
 MAVI, TUR = "#257de0", "#f47230"; v = lambda x: f"%{x:.1f}".replace(".", ",")
-S = [("Temiz metin", lambda t: d["genel"][t]), ("Aksansız yazım\n(cok guzel)", lambda t: d["bozuk"]["aksansiz"][t]), ("Her kelimede\nbir yazım hatası", lambda t: d["bozuk"]["yazim_hatasi"][t]),
-     ("BÜYÜK HARF", lambda t: d["bozuk"]["BUYUK"][t]), ("zeyrek'in\nçözemediği kelimeler*", lambda t: d["zeyrek_cozemedigi"][t])]
-D = [("EKIN_ek", "EKİN (ek aşaması)", MAVI), ("zeyrek", "zeyrek (öğretmen)", "#00b894"), ("Bilge", "Bilge-9B", TUR)]
-f, ax = plt.subplots(figsize=(8.2, 5.6), dpi=220)
-for i, (ad, g) in enumerate(S):
-    for n, (t, etiket, r) in enumerate(D):
-        x, y = g(t)["temiz"], i + (n - 1) * .27
-        ax.barh(y, x, .24, color=r, label=etiket if i == 0 else None); ax.text(x + 1, y, v(x), va="center", fontsize=10)
-ax.set_yticks(range(len(S)), [s[0] for s in S]); ax.invert_yaxis(); ax.set_xlim(0, 100); ax.set_xticks([0, 25, 50, 75, 100], ["%0", "%25", "%50", "%75", "%100"])
+o = json.load(open(f"{K}/kiyas_duzeltici.json", encoding="utf-8")); t = lambda k: o[k]["temiz"]
+S = [("Temiz metin", t("temiz | EKIN"), t("temiz | zeyrek"), None, d["genel"]["Bilge"]["temiz"]),
+     ("Aksansız yazım\n(cok guzel)", t("aksansiz | EKIN"), t("aksansiz | zeyrek"), t("aksansiz | deasciifier + zeyrek"), d["bozuk"]["aksansiz"]["Bilge"]["temiz"]),
+     ("Her kelimede\nbir yazım hatası", t("hatali | EKIN"), t("hatali | zeyrek"), t("hatali | zemberek + zeyrek"), d["bozuk"]["yazim_hatasi"]["Bilge"]["temiz"])]
+D = [("EKİN", MAVI), ("zeyrek", "#00b894"), ("Ön düzeltici + zeyrek", "#f2a600"), ("Bilge-9B", TUR)]
+f, ax = plt.subplots(figsize=(8.2, 4.6), dpi=220); y = 0; yer = []
+for ad, *x in S:
+    bas = y
+    for (etiket, r), u in zip(D, x):
+        if u is None: continue
+        ax.barh(y, u, .84, color=r); ax.text(u + 1, y, v(u), va="center", fontsize=10); y += 1
+    yer.append((bas + y - 1) / 2); y += .7
+ax.set_yticks(yer, [s[0] for s in S]); ax.invert_yaxis(); ax.set_xlim(0, 100); ax.set_xticks([0, 25, 50, 75, 100], ["%0", "%25", "%50", "%75", "%100"])
 ax.set_title("Ekli kelimede kökü bozmadan, tam yerinden ayırma", loc="left", fontsize=14, fontweight="bold", pad=30)
-ax.legend(loc="lower left", bbox_to_anchor=(-.01, 1.0), ncol=3, frameon=False, handlelength=1, handleheight=1)
+ax.legend([plt.Rectangle((0, 0), 1, 1, color=r) for _, r in D], [e for e, _ in D], loc="lower left", bbox_to_anchor=(-.01, 1.0), ncol=4, frameon=False, handlelength=1, handleheight=1, columnspacing=1.4)
 for s in ("top", "right", "left"): ax.spines[s].set_visible(False)
 ax.spines["bottom"].set_color("#cccccc"); ax.tick_params(length=0)
-f.text(.99, .005, f"33.914 ekli kelime (UD BOUN, Kenet, IMST).  *{d['zeyrek_cozemedigi']['Bilge']['ekli_n']} ekli kelime; zeyrek bunları hiç bölmez.", ha="right", fontsize=8.5, color="#666666")
+f.text(.99, .005, "33.914 ekli kelime (UD BOUN, Kenet, IMST). Bozulmalar yapay.", ha="right", fontsize=8.5, color="#666666")
 f.tight_layout(rect=(0, .02, 1, 1)); f.savefig(f"{K}/kok_ayirma.png"); plt.close(f)
 B = [(0, 1.0859), (.213, 1.3687), (.461, 1.2564), (.708, 1.2256), (.956, 1.2079), (1.203, 1.1973), (1.45, 1.1882), (1.697, 1.178), (1.945, 1.1637), (2.0, 1.1627)]
 f, ax = plt.subplots(figsize=(8.2, 2.9), dpi=220); ax.axhline(1.0859, color="#999999", lw=1); ax.plot(*zip(*B), color=MAVI, lw=2, marker="o", ms=5)

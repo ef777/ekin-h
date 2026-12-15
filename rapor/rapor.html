@@ -12,10 +12,10 @@ td b{font-weight:700} code{font:9.6pt Consolas,monospace} img{display:block;widt
 ul{margin:0 0 8pt;padding-left:15pt} li{margin-bottom:4pt} .not{font-size:9pt;color:#555}
 </style></head><body>
 <h1>EKİN: öğrenilmiş bir Türkçe kök ve ek bölücüsü</h1>
-<p class="ust">Bilge-9B tokenizer'ı ve zeyrek ile karşılaştırma · ef777 · 16 Aralık 2026, 2. sürüm · github.com/ef777/ekin-h</p>
+<p class="ust">Bilge-9B tokenizer'ı ve zeyrek ile karşılaştırma · ef777 · 16 Aralık 2026, 3. sürüm · github.com/ef777/ekin-h</p>
 
-<p><b>Sonuç.</b> Temiz metinde ekli kelimelerin kökünü tam yerinden ayırmada en iyisi zeyrek (%78,9), yani EKİN'in etiketlerini hazırlayan çözümleyici. EKİN %67,6 ile onun gerisinde. Metin bozulunca sıra değişiyor: her kelimede bir yazım hatası varken EKİN %41,6'da, zeyrek %3,5'te; Türkçe karaktersiz yazımda %54,4'e karşı %33,8. EKİN'in işe yaradığı yer burası. Bilge-9B'nin tokenizer'ı bu ölçüde ikisinin de gerisinde (%16,1), ama ek ayırmak için yapılmadı; bu fark onun kötü bir tokenizer olduğunu göstermez.</p>
-<p>Daha düzgün bölmenin daha iyi bir dil modeli verdiğini gösteremedik. Elimizdeki ilk veriler aksi yönde.</p>
+<p><b>Sonuç.</b> Ekli kelimelerin kökünü tam yerinden ayırmada en iyisi, EKİN'in etiketlerini de hazırlayan çözümleyici zeyrek. Temiz metinde zeyrek %78,9, EKİN %67,6. Bozuk yazımda EKİN tek başına çalışan zeyrek'i geçiyor, ama zeyrek'in önüne bir yazım düzeltici konunca o üstünlük de kalkıyor: Türkçe karaktersiz metinde %78,5'e %54,4, her kelimede bir harf hatası varken %73,3'e %41,6. Yani bugünkü haliyle EKİN'in klasik araçlara karşı gösterilmiş bir üstünlüğü yok.</p>
+<p>EKİN, Bilge-9B'nin tokenizer'ını bu ölçüde açık farkla geçiyor (%67,6'ya %16,1). Ama o tokenizer ek ayırmak için yapılmadı; bu fark onun kötü olduğunu göstermez. Daha düzgün bölmenin daha iyi bir dil modeli verdiğini de gösteremedik, elimizdeki ilk veriler aksi yönde.</p>
 
 <h2>Karşılaştırılan sistemler</h2>
 <p><b>EKİN</b>'in çalışırken baktığı bir sözlük yok. 18 milyon parametreli bir sinir ağı baytları okuyup sınırları tahmin ediyor. Sınırların yerini eğitimde zeyrek'ten çıkarılmış 188 bin kelimelik bir listeden öğrendi. Kelimeyi kök ve eklerine ayıran <i>ek aşaması</i> ve parçaları kabaca kelime boyunda toplayan <i>kelime aşaması</i> var. Burada ek aşaması ölçülüyor. Kelime aşaması kökleri %99,6 koruyor, ama çoğu kelimeyi bölmediği için.</p>
@@ -37,10 +37,13 @@ ul{margin:0 0 8pt;padding-left:15pt} li{margin-bottom:4pt} .not{font-size:9pt;co
 <p><b>Rastgele bölme tabanı.</b> Bilge'nin %83,3'ü ile EKİN'in %91,6'sı yakın görünebilir. Ama Bilge kelimelerin %70'ini hiç bölmüyor. Aynı sayıda sınırı rastgele koysaydık kökler Bilge'de %81, EKİN'de %62 sağlam kalırdı.</p>
 <p><b>Hız.</b> Bilge, Rust ile yazılmış bir kütüphaneyle, zeyrek saf Python ile, EKİN saf PyTorch ile ölçüldü. EKİN Intel Arc A770'te yaklaşık 230 KB/sn'ye çıkıyor.</p>
 
-<h2>Bozuk ve zor metinde</h2>
+<h2>Bozuk metinde</h2>
 <img src="kok_ayirma.png">
-<p>zeyrek kelimeyi tanıyamazsa hiç bölmüyor, bu yüzden tek harflik bir hata onu neredeyse durduruyor. EKİN tahmin yürütüyor. zeyrek'in çözemediği kelimeler bu derlemlerde az: 683 kelime, toplamın %1,3'ü. Eğitim listesinde olmayan 4.965 kelimenin 4.282'sini zeyrek doğrudan çalıştırılınca çözüyor. Yani EKİN'in üstünlüğü nadir kelimelerde değil, bozuk yazımda.</p>
-<p>Yazım hatası ve aksansız metin yapay olarak üretildi. Gerçek forum veya mesaj metninde ölçmedik.</p>
+<table><tr><th>Kökü tam yerinden ayırma</th><th>EKİN</th><th>zeyrek</th><th>düzeltici + EKİN</th><th>düzeltici + zeyrek</th><th>Bilge</th></tr>
+<tr><td>Türkçe karaktersiz yazım</td><td>%54,4</td><td>%33,8</td><td>%67,3</td><td><b>%78,5</b></td><td>%24,1</td></tr>
+<tr><td>Her kelimede bir harf hatası</td><td>%41,6</td><td>%3,5</td><td>%62,5</td><td><b>%73,3</b></td><td>%30,0</td></tr></table>
+<p>zeyrek tanımadığı kelimeyi bölmüyor, bu yüzden tek başına bozuk metinde çöküyor. Ama pratikte kimse çözümleyiciye ham bozuk metin vermez. Türkçe karakterleri geri getirmek için Yuret'in deasciifier'ının Python uyarlamasını (kelimelerin %97,8'ini doğru onarıyor), harf hataları için Zemberek'in yazım denetleyicisini (%77,5) kullandık. Aynı düzelticiler EKİN'e de yarıyor, ama zeyrek önde kalıyor.</p>
+<p>Bozulmalar yapay: ya bütün Türkçe karakterler silindi ya da her kelimede tam bir harf değiştirildi. Bu ikinci tür, düzelticinin en iyi bildiği hata. Gerçek mesajlarda harf düşer, eklenir, kelimeler birleşir; orada sonucun ne olacağını ölçmedik. zeyrek'in temiz yazıldığı halde çözemediği kelimeler ise az: 683 kelime, toplamın %1,3'ü. EKİN bunların ekli olanlarında %59,4 doğru.</p>
 
 <h2>Kökü kırık sayılanlar gerçekten kırık mı?</h2>
 <p>Derlemler <i>görevlisi</i> kelimesinin kökünü "görevli" sayıyor, zeyrek ise yapım ekini de ayırıyor. EKİN'e öğretilen kural bu olduğu için <code>görev|li|si</code> hata yazılıyor. Saydık: EKİN'in kökü kırık görünen 4.401 kelimesinin %63,6'sında kök içindeki bütün sınırlar zeyrek'e göre de bir ek sınırı. Bilge'de bu oran %16,2. Bunlar hata sayılmasaydı kökü parçalanmayan kelime oranı EKİN'de %96,9, Bilge'de %86,0 olurdu. Bu hesapta hakem yine zeyrek olduğu için ana sonuç olarak kullanmıyoruz.</p>
@@ -65,11 +68,11 @@ ul{margin:0 0 8pt;padding-left:15pt} li{margin-bottom:4pt} .not{font-size:9pt;co
 <p>En az 4 harfli, yalnız harften oluşan kelimeler sayıldı. Kökün sonu, kelimeyle kökün ortak başlangıcı olarak alındı; <i>kulak → kulağı</i> gibi ünsüz değişimleri hesaba katıldı. Kökü kelimeyle eşleşmeyen 631 kelime (<i>ben → bana</i> gibi) elendi. zeyrek'i hakem yaptığımız önceki ölçüm EKİN'i olduğundan iyi gösteriyordu (kök koruma %98,5), onu kullanmıyoruz.</p>
 
 <h2>Başka bir modelde kullanılabilir mi?</h2>
-<p>Bölücüyü dil modelinden ayırdık; 258.519 baytta tam modelle birebir aynı sınırları verdi. 73 MB, CPU'da çalışıyor. Yazımı bozuk metinde kök ve ek ayırmak için veya sıfırdan eğitilecek bir modelin ön bölücüsü olarak kullanılabilir. Bilge, Qwen gibi eğitilmiş modellere takılamaz, çünkü onlar kendi parça numaralarıyla eğitildi. <b>Metin temiz yazılmışsa zeyrek daha doğru ve daha kararlı.</b></p>
+<p>Bölücüyü dil modelinden ayırdık; 258.519 baytta tam modelle birebir aynı sınırları verdi. 73 MB, CPU'da çalışıyor. Sıfırdan eğitilecek bir modelin ön bölücüsü olarak veya denemeler için kullanılabilir. Bilge, Qwen gibi eğitilmiş modellere takılamaz, çünkü onlar kendi parça numaralarıyla eğitildi. <b>Amaç yalnız kök ve ek ayırmaksa, düzeltici ve zeyrek birlikte daha doğru ve daha kararlı.</b></p>
 
 <h2>Sıradaki adımlar</h2>
-<ul><li><b>Çift yönlü bölücü.</b> EKİN bir sınıra karar verirken sağdaki harfleri görmüyor. Dil modelinin içinde bu zorunlu, ayrı bir araçta değil. Kelimenin tamamını gören ve bozuk yazımla da eğitilen bir sürümün doğruluğu ve kararlılığı artırmasını bekliyoruz; denemedik.</li>
+<ul><li><b>Çift yönlü bölücü.</b> EKİN bir sınıra karar verirken sağdaki harfleri görmüyor. Dil modelinin içinde bu zorunlu, ayrı bir araçta değil. Kelimenin tamamını gören, bozuk yazımla ve derlemlerin eğitim bölümündeki insan etiketleriyle eğitilen bir sürüm deneyeceğiz. Geçmesi gereken çıta: düzeltici ve zeyrek.</li>
 <li><b>Gerçek bozuk metin.</b> Forum ve mesaj metninden elle etiketlenmiş küçük bir test kümesi.</li>
 <li><b>Dil modeli yarışı.</b> Aynı boyut, veri ve süreyle, biri kök etiketli EKİN, diğeri klasik iki model.</li></ul>
-<p class="not">Ölçüm kodu <code>testler/kiyas.py</code>, sonuçlar <code>rapor/kiyas.json</code>. Bilge: huggingface.co/BILGEM-AI/Bilge-9B-base. Derlemler: universaldependencies.org (CC BY-SA 4.0). 2. sürüm: zeyrek kıyası, görülen/saklı/yok ayrımı, yapım eki sayımı ve klasik model sonucu eklendi; iki farklı ölçünün aynı adla anılması düzeltildi.</p>
+<p class="not">Ölçüm kodu <code>testler/kiyas.py</code> ve <code>testler/kiyas_duzeltici.py</code>, sonuçlar <code>rapor/</code> klasöründe. Bilge: huggingface.co/BILGEM-AI/Bilge-9B-base. Derlemler: universaldependencies.org (CC BY-SA 4.0). 3. sürüm: yazım düzelticili zeyrek kıyası eklendi. Önceki sürümdeki "EKİN bozuk metinde önde" sonucu yalnız düzelticisiz zeyrek için geçerliydi.</p>
 </body></html>
