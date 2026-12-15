@@ -126,3 +126,7 @@ python testler/kiyas.py --cihaz cuda      # cpu, cuda veya xpu
 [H-Net](https://arxiv.org/abs/2507.07955) · [Gated DeltaNet](https://arxiv.org/abs/2412.06464) · [flash-linear-attention](https://github.com/fla-org/flash-linear-attention) · [Muon](https://kellerjordan.github.io/posts/muon/) · [zeyrek](https://github.com/obulat/zeyrek) · [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) · [Universal Dependencies](https://universaldependencies.org) · [Bilge-9B](https://huggingface.co/BILGEM-AI/Bilge-9B-base)
 
 Bilge'nin tokenizer dosyası ve eğitim metinleri bu depoda yok. TÜBİTAK ile bir bağlantısı yoktur.
+
+## Lisans
+
+Kod ve yayınlanan model dosyaları [MIT](LICENSE) lisanslıdır. Eğitim ve ölçümde kullanılan veri kümeleri kendi lisanslarına tabidir ve bu depoda yer almaz.
