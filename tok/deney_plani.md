@@ -1,0 +1,46 @@
+# Deney planı: kök hizalı tokenizer
+
+Yazıldığı an: 16 Aralık 2026, hiçbir dil modeli koşusu başlamadan. Sonuçlar gelince bu dosyanın üstü değiştirilmez, altına "sapmalar" bölümü eklenir.
+
+## Soru
+
+Türkçe kelimeyi kökün bittiği yerden bölen bir tokenizer, (a) daha az parça, (b) daha yüksek hız, (c) aynı hesapla daha iyi bir dil modeli verir mi? Bilge-9B'nin tokenizer'ına göre nerede durur?
+
+## Kıyaslananlar
+
+| Kod | Tokenizer | Neden |
+|---|---|---|
+| B | Düz BPE, bizim metnimizle eğitilmiş | Asıl kontrol |
+| E | Kök sınırını hiç aşmayan BPE | Önceki deneyin kazananı |
+| H | Kök hizalı: sık kelime ve sık kelime öbeği tek parça olabilir, bölünen kelime önce kökün bittiği yerden bölünür | Asıl aday |
+| HR | H ile aynı, ama bölünme yeri rastgele | "Doğru yer" etkisini ölçer |
+| HB | H ile aynı (öbekler dahil), ama kelime içi düz BPE | Kazancın kökten mi, öbekten mi geldiğini ayırır |
+| G | Bilge-9B tokenizer'ı, olduğu gibi (144 bin) | Gerçek dünya referansı |
+
+B, E, H, HR, HB aynı sözlük boyunda ve aynı metinle kurulur.
+
+## Hipotezler
+
+- H1: H, aynı sözlük boyundaki B'den düşük bit/bayt verir.
+- H2: H, aynı metni B'den az parçayla yazar.
+- H3: HR, H'den kötüdür (doğru yer önemlidir).
+- H4: H'nin B'ye üstünlüğü bozuk yazılmış metinde daha büyüktür.
+- H5: H, G'den küçük sözlükle aynı metni daha az parçayla yazar ve aynı hesapla daha düşük bit/bayt verir.
+
+## Koşullar
+
+- Aynı model, aynı parça sayısı, aynı öğrenme hızı programı (sıfıra yakın inen), aynı yığın; yani hesap eşit. Görülen metin miktarı (bayt) ayrıca yazılır.
+- Her tokenizer için en az 3 tohum. Yetişirse ikinci bir model boyu.
+- Ana ölçü bit/bayt (BPB). Test kümeleri: (1) görülmemiş web metni, (2) Vikipedi, (3) haber ve edebiyat (UD derlemleri), (4) birincinin Türkçe harfsiz ve harf hatalı hâlleri.
+- Yardımcı ölçüler: bayt/parça, kodlama hızı (tek çekirdek ve 12 çekirdek), kelime sıklığına göre BPB.
+- Her tokenizer'da encode → decode bütün test metninde bayt bayt aynı olmalı; olmayan yarışa girmez.
+
+## Neye başarı denecek
+
+- Bir fark, tohumlar arası Welch testinde p < 0,05 ve bütün tohumlarda aynı yöndeyse "var" sayılır.
+- "Bilge'den iyi tokenizer" cümlesi ancak üçü birden tutarsa kurulur: daha az parça, daha hızlı, aynı hesapla daha düşük BPB. Yalnız Türkçe metin ve denenen model boyu için. Bilge'nin sözlüğü kod ve başka dilleri de kapsıyor; bu her yerde belirtilir.
+- H, B'yi geçemezse sonuç öyle yazılır.
+
+## Bilinen sınır
+
+Ev kartında (A770) model boyları küçük kalacak. Sonuç milyarlarca parametreli modellere genellenemez.
