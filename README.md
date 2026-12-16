@@ -68,7 +68,7 @@ b.sinirlar("Kitaplarımızı okudular.")               # metindeki konumlar: [(0
 
 ## EKİN-H: ilk sürüm ve dil modeli
 
-Buradan sonrası ilk denemeyi anlatır. O modelin bölücüsü soldan sağa okuyordu ve klasik araçların gerisinde kalmıştı (temiz metinde %67,6, zeyrek %78,9; ölçü bugünkünden biraz farklıydı). Ayrıntısı [ilk raporda](rapor/EKIN_Bilge_tokenizer_raporu.pdf). Eski bölücü `bol.py` ve v0.1 dosyalarıyla hâlâ çalışır.
+Buradan sonrası ilk denemeyi anlatır. O modelin bölücüsü soldan sağa okuyordu ve klasik araçların gerisinde kalmıştı (o günkü ölçüyle temiz metinde %67,6, zeyrek %78,9; EKİN-2'nin testinde ve ölçüsünde %67,9). Ayrıntısı [ilk raporda](rapor/EKIN_Bilge_tokenizer_raporu.pdf). Eski bölücü `bol.py` ve v0.1 dosyalarıyla hâlâ çalışır.
 
 ### Dil modelini denemek
 
@@ -108,7 +108,7 @@ EKİN-2 betikleri `ekin2/` içinde ve o klasörden çalıştırılır. Intel GPU
 | Adım | Betik |
 |---|---|
 | Derlemler, kök sınırı, eğitim/test ayrımı | `veri.py` |
-| Rakipler | `zemberek_olc.py`, `rakip.py`, `rakip2.py`, `rakip_bozuk.py`, `zem_bozuk.py`, `eski_olc.py` |
+| Rakipler | `zemberek_olc.py`, `rakip.py`, `rakip2.py`, `rakip_bozuk.py`, `zem_bozuk.py`, `eski_olc.py`, `ilk_olc.py` |
 | Eğitim | `on_egit.py` → `ince.py` → `etiketle.py` → `ince.py` |
 | Test | `son_olc.py`, `tek_bozuk.py`, `analiz.py`, `uzlasi.py`, `tavan.py` |
 | Dil modeli yarışı | `lm_hazirla.py say` → `bolucu_kelime.py` → `lm_hazirla.py kur` → `lm_egit.py` → `lm_analiz.py` |
