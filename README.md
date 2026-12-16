@@ -32,6 +32,23 @@ Güçlendirilmiş zeyrek: hangi çözümü seçeceğini EKİN-2 ile aynı insan 
 - **Kalan hatalar iki yerde toplanıyor.** Derlemlerin kökünde hemfikir olduğu kelimelerde doğruluk %98,5. Hataların %39'u derlemlerin çeliştiği (`içinde`, `önemli`), %38'i eğitimde hiç geçmemiş kelimelerde. Çelişkili olanlarda Zemberek daha iyi.
 - **Bilge'nin tokenizer'ı bu iş için yapılmadı.** Amacı metni az parçayla ifade etmek. Buradaki fark kötü olduğunu göstermez.
 
+### Stanza ve UDPipe
+
+İkisi de UD derlemleriyle eğitilmiş sinir ağı. Kök sonu, verdikleri lemmadan aynı kuralla çıkarıldı; her araçta üç modelden (BOUN, IMST, Kenet) testte en iyisi yazıldı.
+
+| Test (17.070 kelime) | EKİN-2 | UDPipe 2 | Stanza |
+|---|---:|---:|---:|
+| Temiz | %91,5 | %91,4 | %88,9 |
+| Aksansız | **%91,1** | %81,0 | %80,4 |
+| Aksansız, rakibe düzeltici | %91,1 | %91,1 | %88,8 |
+| Harf hatası | **%86,5** | %66,6 | %61,0 |
+| Harf hatası, rakibe düzeltici | **%86,5** | %85,6 | %83,4 |
+
+- **UDPipe ile temiz metinde fark yok.** Her cümlede o derlemin kendi modeli seçilirse UDPipe önde (%91,9).
+- **Düzeltici olmadan ikisi de bozuk yazıda çok düşüyor.** EKİN-2 eğitimde aynı tür yapay hataları gördü, onlar görmedi.
+- **Eğitim verisi eşit değil.** EKİN-2 yedi derlemle, onların her modeli tek derlemle eğitildi. Öte yandan lemma bulmak, yalnız kök sonunu bulmaktan daha zor bir iş.
+- Betikler: `stanza_olc.py`, `udpipe_olc.py`, `ud_kiyas.py`.
+
 ### Doğru kök dil modeline yarıyor mu?
 
 Evet, ama az. Üç tokenizer, aynı 16,8M parametreli Transformer, aynı hesap, üçer tohum:
@@ -108,7 +125,7 @@ EKİN-2 betikleri `ekin2/` içinde ve o klasörden çalıştırılır. Intel GPU
 | Adım | Betik |
 |---|---|
 | Derlemler, kök sınırı, eğitim/test ayrımı | `veri.py` |
-| Rakipler | `zemberek_olc.py`, `rakip.py`, `rakip2.py`, `rakip_bozuk.py`, `zem_bozuk.py`, `eski_olc.py`, `ilk_olc.py` |
+| Rakipler | `stanza_olc.py`, `udpipe_olc.py`, `ud_kiyas.py`, `tt_olc.py`, `zemberek_olc.py`, `rakip.py`, `rakip2.py`, `rakip_bozuk.py`, `zem_bozuk.py`, `eski_olc.py`, `ilk_olc.py` |
 | Eğitim | `on_egit.py` → `ince.py` → `etiketle.py` → `ince.py` |
 | Test | `son_olc.py`, `tek_bozuk.py`, `analiz.py`, `uzlasi.py`, `tavan.py` |
 | Dil modeli yarışı | `lm_hazirla.py say` → `bolucu_kelime.py` → `lm_hazirla.py kur` → `lm_egit.py` → `lm_analiz.py` |
