@@ -44,3 +44,15 @@ B, E, H, HR, HB aynı sözlük boyunda ve aynı metinle kurulur.
 ## Bilinen sınır
 
 Ev kartında (A770) model boyları küçük kalacak. Sonuç milyarlarca parametreli modellere genellenemez.
+
+## Ek (aynı gece, yine hiçbir dil modeli koşusu başlamadan)
+
+Tokenizer'lar kurulduktan sonra kesinleşen ayrıntılar:
+
+- Ortak sözlük boyu 64 bin. Öbek sayısı (8 bin) test metnine bakılmadan, ayrı bir geliştirme metninde parça sayısına göre seçildi. 128 binlik sürüm (24 bin öbek) Bilge'ye sözlük boyu yakın kıyas için eklenir.
+- Kök tablosu: eğitim metninde en az 3 kez geçen kelimeler EKİN-3 ile bölünür; cümle içinde görülmüş olanlarda en sık bölünüş alınır. Tabloda olmayan kelime düz BPE'ye kalır.
+- TurkishTokenizer yarışa girmez: 2.000 paragraflık denemede encode → decode metni aynen geri vermiyor. Parça sayısı ve hızı yine raporlanır.
+- Model boyları: küçük (gövde yaklaşık 10 milyon parametre) bütün tokenizer'larla; daha büyük boy yalnız B, H ve G ile. Büyük boyun amacı farkın boyla kapanıp kapanmadığına bakmak.
+- Tohum sayısı: küçük boyda B ve H için 5, ötekiler için 3; büyük boyda en az 2.
+- Ek ölçüler: kelime sıklığına göre BPB; ünlü uyumu çiftleri; ek sırası çiftleri (aynı kelimenin iki eki yer değiştirir, model doğru olana daha yüksek olasılık vermeli).
+- Belge üzerinde eşlenik yeniden örnekleme ile %95 aralık da verilir.
