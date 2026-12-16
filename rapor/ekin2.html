@@ -1,0 +1,74 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>EKİN-2: cümleye bakan Türkçe kök ve ek bölücüsü</title>
+<style>
+@page{size:A4;margin:15mm 20mm 14mm}
+body{font:9.9pt/1.42 "Segoe UI",sans-serif;color:#191919;margin:0}
+h1{font-size:21pt;line-height:1.2;margin:0 0 5pt;font-weight:700}
+h2{font-size:13pt;margin:14pt 0 4pt;break-after:avoid}
+p{margin:0 0 7.5pt} .ust{color:#666;margin-bottom:15pt}
+table{border-collapse:collapse;width:100%;margin:6pt 0 11pt;font-size:9.8pt;break-inside:avoid}
+th,td{text-align:right;padding:4.2pt 6pt;border-bottom:.6pt solid #ddd;vertical-align:top} th{font-weight:600;border-bottom:1pt solid #191919}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+code{font:9.6pt Consolas,monospace} img{display:block;width:72%;margin:4pt 0 7pt;break-inside:avoid}
+ul{margin:0 0 8pt;padding-left:15pt} li{margin-bottom:4pt} .not{font-size:9pt;color:#555}
+</style></head><body>
+<h1>EKİN-2: cümleye bakan Türkçe kök ve ek bölücüsü</h1>
+<p class="ust">Zemberek, zeyrek ve Bilge ile karşılaştırma, dil modeline etkisi · ef777 · 16 Aralık 2026 · github.com/ef777/ekin-h</p>
+
+<p><b>Sonuç.</b> Önceki raporda klasik araçlar EKİN'den iyiydi. EKİN-2 onları geçti. Eğitimde görmediği cümlelerde ekli kelimelerin kökünü %91,5 oranında tam yerinden ayırıyor; Zemberek'in cümle çözümleyicisi %91,0, aynı insan etiketleriyle güçlendirdiğimiz zeyrek %89,9. Zemberek'le aradaki fark temiz metinde yarım puan, yani küçük. Başka ekiplerin işaretlediği derlemlerde 2,1 puana, her kelimede bir harf hatası varken 3,7 puana çıkıyor.</p>
+<p>Doğru kök bir dil modeline de yaradı, ama az. Aynı hesapla eğitilen küçük modellerde kök sınırına uyan BPE, düz BPE'den %0,7 daha iyi sonuç verdi. Sınırı rastgele yere koymak ise %7,5 zarar verdi.</p>
+
+<h2>Kökü tam yerinden ayırma</h2>
+<img src="ekin2_kok.png">
+<table><tr><th>Ekli kelimede doğru kök</th><th>Test (17.070 kelime)</th><th>Dış test (13.154 kelime)</th></tr>
+<tr><td>EKİN-2</td><td><b>%91,5</b></td><td><b>%87,8</b></td></tr>
+<tr><td>Zemberek, cümle çözümleyicisi</td><td>%91,0</td><td>%85,6</td></tr>
+<tr><td>Zemberek + zeyrek, insan etiketleriyle güçlendirilmiş</td><td>%90,2</td><td>%85,6</td></tr>
+<tr><td>zeyrek, insan etiketleriyle güçlendirilmiş</td><td>%89,9</td><td>%85,8</td></tr>
+<tr><td>zeyrek, en uzun kök kuralı (önceki rapordaki rakip)</td><td>%79,6</td><td>%74,5</td></tr>
+<tr><td>Bilge-9B tokenizer'ı</td><td>%15,5</td><td>%12,1</td></tr></table>
+<p>Aynı cümleler üzerinde eşlenik karşılaştırmada EKİN-2'nin Zemberek'e farkı testte +0,50 puan (%95 aralık 0,05 ile 0,96), dış testte +2,14 puan (1,68 ile 2,62). Güçlendirilmiş zeyrek'e farkı +1,56 ve +1,97. Eksiz kelimeler de sayılınca EKİN-2 %92,9, Zemberek %90,4. Üç ayrı tohumla eğitim %91,3 ile %91,5 arasında sonuç verdi.</p>
+<p><b>Kaç kat iyi?</b> Yola çıkarken hedef, hatayı üçte bire indirmekti. Bilge'ye karşı yaklaşık 10 kat azaldı, ama o tokenizer kök ayırmak için yapılmadı. Zeyrek'in kural haline karşı 2,4 kat azaldı. Zemberek'e karşı 1,06 kat, güçlendirilmiş zeyrek'e karşı 1,18 kat. Yani hedef klasik araçlara karşı tutmadı; derlemlerin hemfikir olduğu kelimelerde bile Zemberek'e karşı 1,7 katta kalıyor.</p>
+<p><b>Bozuk yazım.</b> Klasik araçlara önce düzeltici verdik: aksansız metinde deasciifier, harf hatasında Zemberek'in yazım denetleyicisi. EKİN-2 metni olduğu gibi okudu. Aksansız yazımda %91,1'e %90,1, harf hatasında %86,5'e %82,8 önde. Bozulmalar yapay; gerçek mesajlarda ölçmedik.</p>
+<p><b>Görülmemiş kelimeler.</b> Testteki ekli kelimelerin 4.053'ü eğitim cümlelerinde hiç geçmiyor. Bunlarda EKİN-2 %86,3, güçlendirilmiş Zemberek ve zeyrek %86,0, Zemberek %84,2.</p>
+
+<h2>Kalan hatalar nerede?</h2>
+<p>Test açıldıktan sonra kelimeleri, eğitim derlemlerindeki etiketlerine göre dörde ayırdık. Gruplamada testteki etikete bakmadık.</p>
+<table><tr><th>Hata oranı, test (düşük iyi)</th><th>Kelime</th><th>EKİN-2</th><th>Zemberek</th><th>Güçl. zeyrek</th><th>zeyrek, kural</th></tr>
+<tr><td>En az iki derlem, kökte hemfikir</td><td>7.920</td><td><b>%1,5</b></td><td>%2,6</td><td>%1,9</td><td>%12,9</td></tr>
+<tr><td>Tek derlemde geçmiş, tek kök</td><td>2.417</td><td><b>%8,8</b></td><td>%10,9</td><td>%10,6</td><td>%16,2</td></tr>
+<tr><td>Eğitimde hiç geçmemiş</td><td>4.053</td><td><b>%13,7</b></td><td>%15,8</td><td>%14,5</td><td>%18,1</td></tr>
+<tr><td>Etiketleri çelişkili</td><td>2.680</td><td>%21,2</td><td><b>%15,9</b></td><td>%27,1</td><td>%49,9</td></tr></table>
+<p>Kökü tartışmasız kelimelerde EKİN-2 %98,5 doğru. Hatalarının %39'u <i>içinde, hakkında, önemli</i> gibi, derlemlerin birbiriyle çeliştiği kelimelerde; %38'i eğitimde hiç geçmemiş kelimelerde. Çelişkili grupta Zemberek bizden iyi, yani oradaki hatalar bütünüyle kaçınılmaz değil.</p>
+<p><b>Sistemleri birleştirmek yeter mi?</b> Zemberek'e karşı 3 kat için testteki hata %3,0'a inmeliydi. Her kelimede EKİN-2 ile Zemberek'ten doğru olanı seçen kusursuz bir hakem bile %4,1'de kalıyor. Gerçek bir birleştirici, geliştirme bölümünde çapraz sınamayla hatayı %6,4'ten ancak %6,1'e indirdi; gereken %3,1'di.</p>
+<p>Etiketler arasındaki anlaşmazlık yine de büyük: başka derlemlerin çoğunluk kararı, aynı 9.071 kelimede testteki etiketi %91,2 tutturuyor; EKİN-2 %93,9.</p>
+
+<h2>Doğru kök dil modeline yarıyor mu?</h2>
+<p>Üç tokenizer kurduk. Üçü de 16.000 parçalık BPE ve aynı 420 MB metinden öğrendi. Tek fark, parçaların kelime içinde hangi sınırı aşamayacağı: hiçbiri, EKİN-2'nin bulduğu kök sonu, ya da aynı kelimelerde rastgele bir yer. Her biriyle 16,8 milyon parametreli aynı Transformer'ı, aynı adım ve aynı sayıda parçayla, üçer tohumla eğittik.</p>
+<img src="ekin2_dil_modeli.png">
+<table><tr><th>Üç tohumun ortalaması</th><th>Düz BPE</th><th>Kök sınırlı</th><th>Rastgele sınırlı</th></tr>
+<tr><td>Bit/bayt, 4 MB test metni (düşük iyi)</td><td>1,2497 ± 0,0006</td><td><b>1,2409 ± 0,0029</b></td><td>1,3435 ± 0,0022</td></tr>
+<tr><td>Parça başına bayt</td><td><b>4,08</b></td><td>3,79</td><td>3,50</td></tr>
+<tr><td>Eğitimde gördüğü metin</td><td>250 MB</td><td>233 MB</td><td>215 MB</td></tr>
+<tr><td>Doğru ünlü uyumunu seçme (5.485 çift)</td><td>%99,59</td><td>%99,65</td><td>%98,21</td></tr></table>
+<p>Kök sınırlı model üç tohumun üçünde de önde (p = 0,03), üstelik %7 daha az metin gördüğü halde. Rastgele sınırın bu kadar zarar vermesi, kazancın kelimeyi bölmekten değil doğru yerden bölmekten geldiğini gösteriyor.</p>
+<p><b>Beklemediğimiz taraf.</b> Kazanç eğitimde en az yüz kez geçen kelimelerden geliyor. Hiç görülmemiş kelimelerde kök sınırı %1,2 zarar verdi. "Ekleri ayırmak nadir kelimeleri kolaylaştırır" beklentisi bu deneyde doğrulanmadı. Ünlü uyumundaki fark da gürültü düzeyinde.</p>
+<p><b>Bedeli.</b> Aynı metin kök sınırıyla %7,7 daha fazla parça ediyor. Metin üretirken bu, o kadar fazla adım demek. Modeller küçük ve eğitim kısa; farkın büyük modelde sürüp sürmeyeceğini bilmiyoruz. Benzer çalışmalar da tek yönü göstermiyor: MorphBPE kazanç bildiriyor, Türkçe için yapılan Morpheus düz BPE'nin %2,8 gerisinde kalmış, 70 dillik bir inceleme ise kök uyumunun başarıyı az açıkladığını söylüyor.</p>
+
+<h2>Nasıl yapıldı</h2>
+<p>İlk EKİN soldan sağa okuyordu ve bir sınıra karar verirken sonraki harfleri göremiyordu. EKİN-2 cümlenin tamamını harf harf, iki yönde okuyor. Bu yüzden <i>yüzü güldü</i> ile <i>denizde yüzdü</i> arasındaki farkı görebiliyor. 16 milyon parametre, 32 MB. Çalışırken sözlüğe bakmıyor. Eğitimin tamamı bir gecede, evdeki Intel Arc A770'te yapıldı:</p>
+<ul><li>75 dakika ham Türkçe metinde bozulmuş harfleri geri bulma.</li>
+<li>EKİN-2'nin ilk hali ile güçlendirilmiş zeyrek'in birlikte etiketlediği 500 bin cümle.</li>
+<li>Yedi Türkçe derlemin eğitim bölümlerindeki 57.780 cümlenin insan etiketleri, aksan ve harf bozulmalarıyla birlikte.</li></ul>
+
+<h2>Nasıl ölçtük</h2>
+<p>Doğru kökler Universal Dependencies derlemlerinden geliyor. Test: BOUN, Kenet ve IMST'nin test bölümleri. Dış test: eğitime hiç girmeyen PUD ve GB. Testte geçen cümleler eğitimden çıkarıldı. Model seçimi geliştirme bölümünde yapıldı, sonra test açıldı. Temiz metin sonuçlarında model bir daha değiştirilmedi. Bozuk yazımı test sırasında üç modelin ortalamasıyla ölçmüştük; burada yayımlanan tek modelin sonuçları var, aralarındaki fark en çok 0,13 puan.</p>
+<p>Kökün sonu, derlemdeki sözlük biçiminden bulundu. <i>Burun → burnu, hak → hakkı</i> gibi değişimler hesaba katıldı. En az dört harfli kelimeler sayıldı. Bu kurallar önceki rapordakinden biraz farklı, iki raporun sayıları doğrudan kıyaslanmamalı.</p>
+
+<h2>Sınırlar</h2>
+<ul><li>EKİN-2 insan etiketleriyle eğitildi, Zemberek kendi kurallarıyla geldi. Aynı etiketleri verdiğimiz klasik araçlar güçlendirilmiş satırlarında.</li>
+<li>Yalnız kökün bittiği yer insan etiketiyle ölçüldü. Ekler arasındaki sınırları Zemberek'ten öğrendi ve bunların doğruluğunu ayrıca ölçmedik. <code>anla|yama|dı|k</code> gibi eksik bölmeler var.</li>
+<li>Aynı kelimeyi her cümlede aynı bölme oranı %98,5. Bağlama baktığı için bunun bir kısmı isteniyor, bir kısmı hata.</li>
+<li>CPU'da saniyede yaklaşık 5 KB işliyor. Bilge'nin tokenizer'ından yüzlerce kat yavaş.</li>
+<li>Eğitilmiş bir modele sonradan takılamaz. Sıfırdan eğitilecek bir modelin ön bölücüsü olabilir.</li></ul>
+<p class="not">Kod <code>ekin2/</code>, bütün sayılar <code>rapor/ekin2.json</code>. MorphBPE: aclanthology.org/2026.findings-acl.2068 (yalnız özetini okuduk). Morpheus: arxiv.org/abs/2606.18717. 70 dillik inceleme: arxiv.org/abs/2507.06378. Derlemler: universaldependencies.org. Zemberek, zemberek-python ile çalıştırıldı. Bilge: huggingface.co/BILGEM-AI/Bilge-9B-base; TÜBİTAK ile bir bağlantımız yok.</p>
+</body></html>

@@ -1,64 +1,76 @@
-# EKİN-H
+# EKİN
 
-Türkçe kelimeleri kök ve eklerine ayırmayı öğrenen deneysel bir bölücü ve onun içinden çıktığı dil modeli.
+Türkçe kelimeleri kök ve eklerine ayıran bir model, ve içinden çıktığı deneysel dil modeli EKİN-H.
 
 ```
-Evlerimizden çıkıp buluştuk.  →  Evlerimiz|den ‖ çık|ıp ‖ buluş|tu|k ‖ .
-Öğretmenlerimizin             →  Öğretmen|ler|imiz|in
-Kitapçıdaki kitaplarımızı     →  Kitap|çıda|ki ‖ kitap|larımız|ı
+Bilgisayarım açılmıyor, kitaplarımızı evlerinden getirdiler.
+→  Bilgisayar|ım  aç|ıl|m|ıyor  kitap|lar|ımız|ı  ev|ler|i|nden  getir|di|ler
 ```
 
-`|` ek sınırı, `‖` kelime aşamasının sınırı.
-
-Çalışırken sözlüğe bakmaz, baytları okuyup sınırları tahmin eder. Sınırların yerini ise eğitimde bir Türkçe çözümleyiciden ([zeyrek](https://github.com/obulat/zeyrek)) çıkarılmış kelime listesinden öğrendi.
+Güncel sürüm **EKİN-2**: cümlenin tamamını harf harf okur, çalışırken sözlüğe bakmaz. 16 milyon parametre, 32 MB, CPU'da çalışır.
 
 ## Amaç
 
-TÜBİTAK BİLGEM'in Bilge-9B modelini inceledikten sonra şunu merak ettim: Bir dil modeli sabit sözlük yerine baytları doğrudan okusa ve nereden böleceğine kendisi karar verse, Türkçenin köklerini daha iyi korur mu? Bu depo o denemenin kodu, modeli ve ölçümleri.
+TÜBİTAK BİLGEM'in Bilge-9B modelini inceledikten sonra şunu merak ettim: Türkçenin köklerini bozmayan bir bölücü eğitilebilir mi, ve bu bir dil modeline gerçekten yarar mı? Bu depo o denemenin kodu, modelleri ve ölçümleri.
 
 ## Sonuç
 
-Ekli kelimede kökü bozmadan, tam yerinden ayırma oranı (UD BOUN, Kenet, IMST; 33.914 ekli kelime):
+Ekli kelimede kökü tam yerinden ayırma oranı. Doğru cevaplar insan etiketi, cümleler eğitimde görülmedi:
 
-| | EKİN | zeyrek | düzeltici + zeyrek | Bilge-9B |
+| | EKİN-2 | Zemberek (cümle) | Güçlendirilmiş zeyrek | Bilge-9B |
 |---|---:|---:|---:|---:|
-| Temiz metin | %67,6 | **%78,9** | – | %16,1 |
-| Aksansız yazım (`cok guzel`) | %54,4 | %33,8 | **%78,5** | %24,1 |
-| Her kelimede bir harf hatası | %41,6 | %3,5 | **%73,3** | %30,0 |
-| Aynı kelimeyi her cümlede aynı bölme | %95,8 | **%100** | – | %99,7 |
-| CPU'da hız, KB/sn (yaklaşık) | 8 | 11 | ölçülmedi | **2.500** |
+| Test: BOUN, Kenet, IMST (17.070 kelime) | **%91,5** | %91,0 | %89,9 | %15,5 |
+| Dış test: PUD, GB (13.154 kelime) | **%87,8** | %85,6 | %85,8 | %12,1 |
+| Aksansız yazım (`cok guzel`) | **%91,1** | %90,1 | %89,4 | – |
+| Her kelimede bir harf hatası | **%86,5** | %82,8 | %82,2 | – |
 
-Düzeltici: aksansız metinde [deasciifier](https://github.com/emres/turkish-deasciifier), harf hatalarında Zemberek'in yazım denetleyicisi ([zemberek-python](https://github.com/Loodos/zemberek-python)).
+Güçlendirilmiş zeyrek: hangi çözümü seçeceğini EKİN-2 ile aynı insan etiketlerinden öğrenen [zeyrek](https://github.com/obulat/zeyrek). Bozuk yazımda iki klasik araca da önce yazım düzeltici uygulandı, EKİN-2'ye uygulanmadı.
 
-![Ekli kelimede kökü tam yerinden ayırma](rapor/kok_ayirma.png)
+![Ekli kelimede kökü tam yerinden ayırma](rapor/ekin2_kok.png)
 
-- **Klasik araçlar önde.** EKİN bozuk metinde yalnız düzelticisiz zeyrek'i geçiyor. Bu iş için bugün bir araç arıyorsanız düzeltici ve zeyrek kullanın.
-- **Bilge'nin tokenizer'ını açık farkla geçiyor, ama o bu iş için yapılmadı.** Amacı metni az parçayla ifade etmek. Buradaki fark kötü olduğunu göstermez.
-- **Ezber değil, ama genelleme sınırlı.** Test kelimelerinin %85,5'i eğitim listesindeydi (%69,0). Bilerek saklanan kelimelerde sonuç %65,3, listede hiç olmayanlarda %58,5.
-- **Daha iyi bir dil modeli verdiğini göstermedim.** Ön deneme aleyhte, aşağıda.
+- **Klasik araçları geçti, ama temiz metinde fark küçük.** Zemberek'e karşı +0,5 puan (%95 aralık 0,05 ile 0,96). Dış testte +2,1, harf hatalarında +3,7 puan.
+- **Kalan hatalar iki yerde toplanıyor.** Derlemlerin kökünde hemfikir olduğu kelimelerde doğruluk %98,5. Hataların %39'u derlemlerin çeliştiği (`içinde`, `önemli`), %38'i eğitimde hiç geçmemiş kelimelerde. Çelişkili olanlarda Zemberek daha iyi.
+- **Bilge'nin tokenizer'ı bu iş için yapılmadı.** Amacı metni az parçayla ifade etmek. Buradaki fark kötü olduğunu göstermez.
 
-Yöntem, örnekler ve sınırlar: [rapor (PDF)](rapor/EKIN_Bilge_tokenizer_raporu.pdf)
+### Doğru kök dil modeline yarıyor mu?
+
+Evet, ama az. Üç tokenizer, aynı 16,8M parametreli Transformer, aynı hesap, üçer tohum:
+
+| | Bit/bayt (düşük iyi) |
+|---|---:|
+| Kökün bittiği yeri aşmayan BPE | **1,241** ± 0,003 |
+| Düz BPE | 1,250 ± 0,001 |
+| Aynı kelimelerde rastgele bir yeri aşmayan BPE | 1,343 ± 0,002 |
+
+Doğru kök %0,7 kazandırdı, rastgele sınır %7,5 kaybettirdi. Kazanç sık geçen kelimelerden geldi; hiç görülmemiş kelimelerde kök sınırı %1,2 zarar verdi. Aynı metin %7,7 daha fazla parça ediyor. Büyük modelde ne olacağını bilmiyoruz.
+
+Yöntem, sınırlar ve bütün sayılar: [EKİN-2 raporu (PDF)](rapor/EKIN2_raporu.pdf) · [ekin2.json](rapor/ekin2.json)
 
 ## Bölücüyü kullanmak
-
-Dil modeli gerekmez. 18 milyon parametre, 73 MB, CPU'da çalışır.
 
 ```bash
 git clone https://github.com/ef777/ekin-h && cd ekin-h
 pip install torch numpy safetensors
-curl -LO https://github.com/ef777/ekin-h/releases/download/v0.1/ekin_bolucu.safetensors
-python bol.py "Öğretmenlerimizin söylediklerini anlayamadık."
+curl -LO https://github.com/ef777/ekin-h/releases/download/v0.2/ekin2_bolucu.safetensors
+python ekin2/bolucu.py "Öğretmenlerimizin söylediklerini anlayamadık."
 ```
 
 ```python
-from ekin.bolucu import Bolucu
-b = Bolucu.yukle("ekin_bolucu.safetensors")      # cihaz="cuda" veya "xpu" verilebilir
-b.bol("Bilgisayarım açılmıyor.")                  # kelime gruplarının listesi, her grup ek parçaları
+from ekin2.bolucu import Bolucu2
+b = Bolucu2.yukle("ekin2_bolucu.safetensors")      # cihaz="cuda" veya "xpu" verilebilir
+b.bol("Kitaplarımızı okudular.")                    # [('Kitap', ['lar', 'ımız', 'ı']), ('oku', ['du', 'lar'])]
+b.sinirlar("Kitaplarımızı okudular.")               # metindeki konumlar: [(0, 13, 5, [8, 12]), ...]
 ```
 
-**Başka modellerde kullanılır mı?** Sıfırdan eğitilecek bir modelin ön bölücüsü olarak evet. Amaç yalnız kök ve ek ayırmaksa düzeltici ve zeyrek daha iyi sonuç verir. Bilge, Qwen, Llama gibi eğitilmiş bir modele doğrudan takılamaz, çünkü onlar kendi sözlüklerindeki parça numaralarıyla eğitildi. EKİN parça numarası değil sınır üretir; klasik bir model için çıkan parçalardan ayrıca sözlük kurmak gerekir.
+**Başka modellerde kullanılır mı?** Sıfırdan eğitilecek bir modelin ön bölücüsü olarak evet; nasıl yapıldığı `ekin2/lm_hazirla.py` içinde. Bilge, Qwen, Llama gibi eğitilmiş bir modele sonradan takılamaz, çünkü onlar kendi sözlüklerindeki parça numaralarıyla eğitildi.
 
-## Dil modelini denemek
+**Nasıl eğitildi?** Tamamı evdeki Intel Arc A770'te, bir gecede: 75 dakika bozulmuş harfleri geri bulma, makinenin etiketlediği 500 bin cümle, sonra yedi Türkçe derlemden 57.780 cümlenin insan etiketleri.
+
+## EKİN-H: ilk sürüm ve dil modeli
+
+Buradan sonrası ilk denemeyi anlatır. O modelin bölücüsü soldan sağa okuyordu ve klasik araçların gerisinde kalmıştı (temiz metinde %67,6, zeyrek %78,9; ölçü bugünkünden biraz farklıydı). Ayrıntısı [ilk raporda](rapor/EKIN_Bilge_tokenizer_raporu.pdf). Eski bölücü `bol.py` ve v0.1 dosyalarıyla hâlâ çalışır.
+
+### Dil modelini denemek
 
 ```bash
 curl -LO https://github.com/ef777/ekin-h/releases/download/v0.1/ekin_h_205m.safetensors
@@ -67,7 +79,7 @@ python sohbet.py ekin_h_205m.safetensors
 
 205 milyon parametreli ham bir model. Sohbet eğitimi almadı, yalnız yazının devamını tahmin eder. Ekleri ve cümle yapısını çoğunlukla doğru kurar, ama konu birkaç cümlede dağılır ve bilgileri uydurur. Önbellek kullanmadığı için yavaş yazar.
 
-## Nasıl yapıldı
+### Nasıl yapıldı
 
 **Mimari.** Model UTF-8 baytlarını okur. H-Net'teki gibi iki aşamada böler: baytlardan eklere, eklerden kelime boyundaki gruplara. Ana ağ bu gruplar üzerinde çalışır, sonra çıktı tekrar baytlara açılır. Ana ağda her üç Gated DeltaNet katmanını bir kapılı attention katmanı izler; aralarında çok akışlı artık bağlantılar (mHC) var. Eğitimde Muon ve AdamW kullanıldı. Harflerin ortasından (`ç`, `ş`, `ğ` iki bayttır) bölmek yasak.
 
@@ -91,42 +103,39 @@ Klasik model önde. Kıyas tam eşit değil: klasik modelin öğrenme hızı son
 
 ## Ölçümleri tekrarlamak
 
-```bash
-pip install -r requirements.txt
-mkdir -p veri/ud      # UD Turkish BOUN, Kenet, IMST dev+test ve English EWT test .conllu dosyaları
-# veri/bilge_tokenizer.json: huggingface.co/BILGEM-AI/Bilge-9B-base içindeki tokenizer.json (erişim izni ister)
-# veri/bpe32k.json: python bpe_egit.py ile üretilir
-python testler/kiyas.py --cihaz cuda      # cpu, cuda veya xpu
-# yazım düzelticili kıyas: adımlar testler/kiyas_duzeltici.py başında
-```
+EKİN-2 betikleri `ekin2/` içinde ve o klasörden çalıştırılır. Intel GPU (`xpu`) için yazıldılar; başka cihazda `xpu` geçen yerleri değiştirmek gerekir. Gerekenler: `veri/ud/egitim/` altında Türkçe UD derlemleri, `veri/egitim.bin` (`veri_hazirla.py` üretir), zeyrek ve [zemberek-python](https://github.com/Loodos/zemberek-python).
 
-`testler/` içindeki diğer betikler geliştirme sırasında Intel GPU (`xpu`) için yazıldı; başka cihazda `xpu` geçen yerleri değiştirmek gerekir.
+| Adım | Betik |
+|---|---|
+| Derlemler, kök sınırı, eğitim/test ayrımı | `veri.py` |
+| Rakipler | `zemberek_olc.py`, `rakip.py`, `rakip2.py`, `rakip_bozuk.py`, `zem_bozuk.py`, `eski_olc.py` |
+| Eğitim | `on_egit.py` → `ince.py` → `etiketle.py` → `ince.py` |
+| Test | `son_olc.py`, `tek_bozuk.py`, `analiz.py`, `uzlasi.py`, `tavan.py` |
+| Dil modeli yarışı | `lm_hazirla.py say` → `bolucu_kelime.py` → `lm_hazirla.py kur` → `lm_egit.py` → `lm_analiz.py` |
+
+İlk sürümün ölçümü: `python testler/kiyas.py --cihaz cuda`, adımlar dosyaların başında.
 
 ## Dosyalar
 
 | | |
 |---|---|
-| `ekin/model.py`, `ekin/gdn.py` | Dil modeli ve Gated DeltaNet çekirdeği |
-| `ekin/bolucu.py`, `bol.py` | Bağımsız bölücü ve komut satırı aracı |
-| `sohbet.py` | Dil modeliyle metin üretme |
-| `egit.py`, `veri_hazirla.py` | A770'te eğitim ve veri hazırlığı |
-| `colab/EKIN_Colab.ipynb` | 205M ilk eğitim (A100, kopunca kaldığı yerden sürer) |
-| `colab/EKIN_Colab_KOK.ipynb` | Kök ve ek düzeltme eğitimi |
-| `testler/` | Kıyas ve doğrulama |
+| `ekin2/bolucu.py`, `ekin2/model.py` | EKİN-2 bölücüsü: Python arayüzü, komut satırı, ağ |
+| `ekin2/` içindeki diğerleri | EKİN-2 eğitimi ve bütün karşılaştırmalar |
+| `ekin/`, `bol.py`, `sohbet.py` | EKİN-H dil modeli ve ilk bölücü |
+| `egit.py`, `veri_hazirla.py`, `colab/` | EKİN-H eğitimi |
+| `testler/`, `rapor/` | İlk sürümün ölçümleri, raporlar |
 
 ## Eksikler
 
-- Kök etiketleriyle baştan eğitilmiş bir model, aynı boyut, veri ve süreyle klasik bir modelle yarışmadı.
-- Klasik araçlara (düzeltici + zeyrek) karşı gösterilmiş bir üstünlüğü yok.
+- Hatayı klasik araçlara göre üçte bire indirmeyi hedefledim, olmadı. Bu ancak Bilge'ye karşı tuttu.
+- Yalnız kökün bittiği yer insan etiketiyle ölçüldü. Eklerin kendi aralarındaki sınırları Zemberek'ten öğrendi, doğruluğu ayrıca ölçülmedi. `anla|yama|dı|k` gibi eksik bölmeler var.
 - Bozuk yazım testleri yapay. Gerçek forum veya mesaj metninde ölçülmedi.
-- Sınıra karar verirken sağdaki harfleri görmüyor. Ayrı bir araç için bu zorunlu değil; çift yönlü bir sürüm sıradaki adım.
-- Bölünüş her kelimede ideal değil: `göz|l|ük|çül|er|den`, `yılla|r`, `mendi|lle`.
-- Aynı kelime farklı cümlelerde farklı bölünebiliyor.
-- CPU'da Bilge'den yaklaşık 300 kat yavaş.
+- CPU'da saniyede yaklaşık 5 KB işler; klasik bir tokenizer'dan yüzlerce kat yavaş.
+- Dil modeli deneyi küçük: 16,8M parametre, yaklaşık 250 MB metin.
 
 ## Kaynaklar
 
-[H-Net](https://arxiv.org/abs/2507.07955) · [Gated DeltaNet](https://arxiv.org/abs/2412.06464) · [flash-linear-attention](https://github.com/fla-org/flash-linear-attention) · [Muon](https://kellerjordan.github.io/posts/muon/) · [zeyrek](https://github.com/obulat/zeyrek) · [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) · [Universal Dependencies](https://universaldependencies.org) · [Bilge-9B](https://huggingface.co/BILGEM-AI/Bilge-9B-base)
+[H-Net](https://arxiv.org/abs/2507.07955) · [Gated DeltaNet](https://arxiv.org/abs/2412.06464) · [flash-linear-attention](https://github.com/fla-org/flash-linear-attention) · [Muon](https://kellerjordan.github.io/posts/muon/) · [zeyrek](https://github.com/obulat/zeyrek) · [Zemberek](https://github.com/ahmetaa/zemberek-nlp) · [deasciifier](https://github.com/emres/turkish-deasciifier) · [MorphBPE](https://aclanthology.org/2026.findings-acl.2068/) · [Morpheus](https://arxiv.org/abs/2606.18717) · [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) · [Universal Dependencies](https://universaldependencies.org) · [Bilge-9B](https://huggingface.co/BILGEM-AI/Bilge-9B-base)
 
 Bilge'nin tokenizer dosyası ve eğitim metinleri bu depoda yok. TÜBİTAK ile bir bağlantısı yoktur.
 
