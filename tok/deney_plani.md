@@ -56,3 +56,7 @@ Tokenizer'lar kurulduktan sonra kesinleşen ayrıntılar:
 - Tohum sayısı: küçük boyda B ve H için 5, ötekiler için 3; büyük boyda en az 2.
 - Ek ölçüler: kelime sıklığına göre BPB; ünlü uyumu çiftleri; ek sırası çiftleri (aynı kelimenin iki eki yer değiştirir, model doğru olana daha yüksek olasılık vermeli).
 - Belge üzerinde eşlenik yeniden örnekleme ile %95 aralık da verilir.
+
+## Sapmalar ve sonradan kesinleşenler
+
+- 17 Aralık, hiçbir koşu tamamlanmadan: adım sayısı küçük boyda 2.500, büyük boyda 4.000 olarak belirlendi (yığın 40 ve 24 dizi, dizi 384 parça). İlk düşünülen sayılar bunun yaklaşık iki katıydı; ev kartında bir günden uzun sürüyordu.
