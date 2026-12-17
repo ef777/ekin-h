@@ -1,13 +1,107 @@
 # EKİN
 
-Türkçe kelimeleri kök ve eklerine ayıran bir model, ve içinden çıktığı deneysel dil modeli EKİN-H.
+Türkçe için açık kaynak dil araçları. Üç parçası var:
+
+- **EKİN-3**: düz metni alır; kelimeleri, cümleleri, kökü, ekleri, sözlük hâlini, sözcük türünü, ek etiketlerini ve cümle ögelerini verir, yazımı düzeltir.
+- **EKİN tokenizer**: dil modelleri için kök hizalı, kayıpsız, hızlı bir tokenizer.
+- **EKİN-H**: ilk deneysel dil modeli.
 
 ```
-Bilgisayarım açılmıyor, kitaplarımızı evlerinden getirdiler.
-→  Bilgisayar|ım  aç|ıl|m|ıyor  kitap|lar|ımız|ı  ev|ler|i|nden  getir|di|ler
+$ python -m ekin3 "Kitaplarımızı evlerinden getirdiler."
+  1 Kitaplarımızı      Kitap|lar|ımız|ı       kitap          NOUN   obj          <- getirdiler
+  2 evlerinden         ev|ler|i|nden          ev             NOUN   obl          <- getirdiler
+  3 getirdiler         getir|di|ler           getir          VERB   root         <- (kök)
 ```
 
-Güncel sürüm **EKİN-2**: cümlenin tamamını harf harf okur, çalışırken sözlüğe bakmaz. 16 milyon parametre, 32 MB, CPU'da çalışır.
+## EKİN-3
+
+Cümleyi harf harf okuyan 25 milyon parametreli bir ağ. İsteyen, yanına BERTurk tabanlı **büyük boyu** da ekleyebilir (110 milyon parametre daha).
+
+Aşağıdaki sayılar CoNLL-18 yarışmasının resmî ölçüsüyle, düz metinden başlayarak alındı. Test cümleleri (BOUN, Kenet, IMST) eğitimde ve ayar yaparken kullanılmadı. Her rakip, o derlemin kendi modeliyle çalıştırıldı.
+
+| Temiz metin | EKİN-3 | EKİN-3 büyük | UDPipe 2 | Stanza | Stanza, BERT'li |
+|---|---:|---:|---:|---:|---:|
+| Cümle ögeleri (LAS) | 70,5 | **73,2** | 69,3 | 67,3 | 72,4 |
+| Sözlük hâli | **93,4** | **93,4** | **93,4** | 93,1 | 93,3 |
+| Sözcük türü | 91,3 | 91,8 | 87,4 | 91,7 | **91,9** |
+| Cümle bölme | 91,7 | 91,7 | 94,6 | **95,6** | **95,6** |
+
+| Bozuk yazım, cümle ögeleri (LAS) | EKİN-3 | EKİN-3 büyük | UDPipe 2 | Stanza | Stanza, BERT'li |
+|---|---:|---:|---:|---:|---:|
+| Türkçe harfsiz (`cok guzel`) | 70,4 | **73,0** | 66,3 | 63,3 | 70,4 |
+| Her kelimede bir harf hatası | 66,4 | **68,9** | 54,0 | 46,5 | 51,6 |
+
+- **Cümle ögelerinde büyük boy önde.** Stanza'nın BERT'li paketine karşı +0,76 puan (%95 aralık 0,34 ile 1,16). Küçük boy ondan 1,9 puan geride, UDPipe ve normal Stanza'dan önde.
+- **Sözlük hâlinde fark yok.** Temiz metinde dört araç da aynı yerde.
+- **Cümle bölmede gerideyiz.** Özellikle noktalama kullanılmayan yerlerde cümle sonunu kaçırıyor.
+- **Kök ayırmada EKİN-2'den biraz iyi:** testte %92,4 (EKİN-2 %91,5), dış testte %88,3 (EKİN-2 %87,8).
+- **Bozuk yazımdaki fark, yazım düzeltmenin içeride olmasından geliyor.** Rakiplere önce ayrı bir yazım düzelticisi uygulanırsa harf hatalı metnin sözlük hâlinde UDPipe 3,2, Stanza 2,8 puan öne geçiyor. Bozuk yazım testleri yapay; EKİN-3 eğitimde aynı tür hataları gördü.
+- **Hız (CPU, 6 çekirdek):** saniyede yaklaşık 270 sözcük, `--hizli` ile 390. Yukarıdaki puanlar normal kipin; hızlı kipin doğruluğu geliştirme metninde aynı çıktı. Stanza 670, BERT'li Stanza 130.
+- **Özel adlar deneysel.** Vikipedi cümlelerinde F1 85,8 (WikiANN), ama gündelik metinde yanılıyor; kişiyi yer sanabiliyor.
+
+UDPipe'ın Kenet modeli farklı bir tür etiketi geleneği kullandığı için sözcük türü puanı düşük görünüyor; bu satır onun aleyhine okunmamalı.
+
+**Nasıl eğitildi?** Harf gövdesi EKİN-2'den geldi. Üstüne yedi UD derleminin insan etiketleri ve 500 bin ham cümle eklendi. Ham cümleleri, yalnız UD eğitim cümleleriyle ince ayar yapılmış bir BERTurk ([dbmdz](https://huggingface.co/dbmdz/bert-base-turkish-128k-cased), MIT) etiketledi. Küçük boy çalışırken BERT'e ihtiyaç duymaz, ama doğruluğunun bir kısmını ondan öğrendi.
+
+### Kullanmak
+
+```bash
+git clone https://github.com/ef777/ekin-h && cd ekin-h
+pip install torch numpy safetensors
+curl -LO https://github.com/ef777/ekin-h/releases/download/v0.3/ekin3.safetensors
+python -m ekin3 "Kitabını evde unutmuş."
+python -m ekin3 --conllu metin.txt > cikti.conllu      # Stanza ve UDPipe ile aynı biçim
+python -m ekin3 --duzelt "kitapliktaki kitablari okuyormussun"
+```
+
+```python
+from ekin3 import Ekin3
+e = Ekin3.yukle("ekin3.safetensors")
+for cumle in e("Kitabını evde unutmuş.", hizli=True):
+    for k in cumle:
+        print(k.form, k.parcalar, k.lemma, k.tur, k.etiket, k.bas_no, k.bag)
+```
+
+Büyük boy için `ekin3_buyuk.pt`, özel adlar için `ekin3_ozel.pt` aynı klasöre indirilir; ilki `--buyuk` ile açılır ve `pip install tokenizers` ister.
+
+## EKİN tokenizer
+
+Dil modeli eğitenler için. Sık kelimeler ve sık kelime öbekleri tek parça olur; bölünmesi gereken kelime önce kökünün bittiği yerden bölünür. Kök bilgisi tabloda durduğu için çalışırken model gerekmez.
+
+| | EKİN 64 bin | EKİN 128 bin | Bilge-9B (144 bin) |
+|---|---:|---:|---:|
+| Web metni, parça sayısı | 1.686.991 | **1.534.652** | 1.738.976 |
+| Vikipedi | 745.414 | **682.613** | 778.548 |
+| Haber ve edebiyat | 88.103 | **80.887** | 90.079 |
+| Bozuk yazım | 2.403.792 | **2.211.602** | 2.431.184 |
+| Hız, tek çekirdek | **59 MB/sn** | | 2,5 MB/sn |
+| Hız, bütün çekirdekler | **338 MB/sn** | | 15–18 MB/sn |
+
+- **64 binlik sözlük Bilge'nin 144 binliğinden %1 ile %4 az parça kullanıyor**, 128 binlik %9 ile %12 az.
+- **Tasarruf kökten değil, kelime ve öbeklerden geliyor.** Aynı tokenizer'ın kök sınırı olmayan hâli web metninde %0,6 daha az parça kullanıyor.
+- **Kayıpsız.** Bütün test metni ve 200 bin rastgele dizi bayt bayt aynı geri geldi.
+- **Kıyas tam eşit değil.** Bilge'nin sözlüğü kod ve başka dilleri de kapsıyor, EKİN'inki yalnız Türkçe metinle kuruldu.
+- **Eğitilmiş bir modele sonradan takılamaz.** Sıfırdan eğitilecek modeller içindir.
+
+### Doğru kök dil modelini iyileştiriyor mu?
+
+Bu tokenizer için **henüz bilmiyoruz**. Deney sürüyor: aynı model, aynı hesap, yalnız tokenizer değişiyor; düz BPE, rastgele bölen ve köksüz sürümler ile Bilge'nin tokenizer'ı karşılaştırılıyor. Neye başarı deneceği koşulardan önce yazıldı: [deney planı](tok/deney_plani.md). Sonuç olumlu da olsa olumsuz da olsa buraya eklenecek.
+
+Daha küçük sözlüklü (16 bin) önceki denemede doğru kök %0,7 kazandırmıştı, ayrıntısı [aşağıda](#doğru-kök-dil-modeline-yarıyor-mu).
+
+```bash
+cd tok/rust && cargo build --release && cd ..        # Windows için hazır ekintok.dll yayın dosyalarında
+```
+
+```python
+from ekintok import Tokenizer                         # ya da transformers ile: from hf import EkinTokenizer
+t = Tokenizer("ekin_tok_64k.ekt")
+t.parcala("Öğretmenlerimizin söylediklerini anlayamadık.")
+```
+
+# EKİN-2 ve öncesi
+
+Buradan sonrası önceki sürümleri anlatır; sayılar o günkü testlerin sayılarıdır. EKİN-2 yalnız kök ve ek ayırır, 16 milyon parametredir ve hâlâ kullanılabilir.
 
 ## Amaç
 
@@ -136,6 +230,10 @@ EKİN-2 betikleri `ekin2/` içinde ve o klasörden çalıştırılır. Intel GPU
 
 | | |
 |---|---|
+| `ekin3/` | EKİN-3: Python arayüzü, komut satırı, ağ, eğitim (`egit.py`, `ogretmen.py`), rakipler (`rakip.py`), son sınav (`son_olc.py`) |
+| `v3/` | EKİN-3'ün ön aşaması: ham cümlelerin ilk etiketlenmesi, kelime düzeyinde ölçüler |
+| `tok/` | Tokenizer: Rust kodu, Python ve Hugging Face arayüzü, dil modeli deneyi |
+| `rapor/ekin3.json` | EKİN-3 son sınavının bütün sayıları |
 | `ekin2/bolucu.py`, `ekin2/model.py` | EKİN-2 bölücüsü: Python arayüzü, komut satırı, ağ |
 | `ekin2/` içindeki diğerleri | EKİN-2 eğitimi ve bütün karşılaştırmalar |
 | `ekin/`, `bol.py`, `sohbet.py` | EKİN-H dil modeli ve ilk bölücü |
@@ -152,7 +250,7 @@ EKİN-2 betikleri `ekin2/` içinde ve o klasörden çalıştırılır. Intel GPU
 
 ## Kaynaklar
 
-[H-Net](https://arxiv.org/abs/2507.07955) · [Gated DeltaNet](https://arxiv.org/abs/2412.06464) · [flash-linear-attention](https://github.com/fla-org/flash-linear-attention) · [Muon](https://kellerjordan.github.io/posts/muon/) · [zeyrek](https://github.com/obulat/zeyrek) · [Zemberek](https://github.com/ahmetaa/zemberek-nlp) · [deasciifier](https://github.com/emres/turkish-deasciifier) · [MorphBPE](https://aclanthology.org/2026.findings-acl.2068/) · [Morpheus](https://arxiv.org/abs/2606.18717) · [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) · [Universal Dependencies](https://universaldependencies.org) · [Bilge-9B](https://huggingface.co/BILGEM-AI/Bilge-9B-base)
+[H-Net](https://arxiv.org/abs/2507.07955) · [Gated DeltaNet](https://arxiv.org/abs/2412.06464) · [flash-linear-attention](https://github.com/fla-org/flash-linear-attention) · [Muon](https://kellerjordan.github.io/posts/muon/) · [Stanza](https://stanfordnlp.github.io/stanza/) · [UDPipe 2](https://ufal.mff.cuni.cz/udpipe/2) · [BERTurk](https://huggingface.co/dbmdz/bert-base-turkish-128k-cased) · [WikiANN](https://huggingface.co/datasets/unimelb-nlp/wikiann) · [zeyrek](https://github.com/obulat/zeyrek) · [Zemberek](https://github.com/ahmetaa/zemberek-nlp) · [deasciifier](https://github.com/emres/turkish-deasciifier) · [MorphBPE](https://aclanthology.org/2026.findings-acl.2068/) · [Morpheus](https://arxiv.org/abs/2606.18717) · [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) · [Universal Dependencies](https://universaldependencies.org) · [Bilge-9B](https://huggingface.co/BILGEM-AI/Bilge-9B-base)
 
 Bilge'nin tokenizer dosyası ve eğitim metinleri bu depoda yok. TÜBİTAK ile bir bağlantısı yoktur.
 

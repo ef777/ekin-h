@@ -6,3 +6,9 @@ kosular/
 *.safetensors
 .triton_cache/
 .inductor_cache/
+*.ekt
+*.dll
+*.pkl
+*.bin
+tok/rust/target/
+tok/lm/

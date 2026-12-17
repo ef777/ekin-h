@@ -1,0 +1,24 @@
+[package]
+name = "ekintok"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Kök hizalı Türkçe tokenizer"
+
+[lib]
+name = "ekintok"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "ekintok"
+path = "src/main.rs"
+
+[dependencies]
+ahash = "0.8"
+rayon = "1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
