@@ -85,7 +85,24 @@ Dil modeli eğitenler için. Sık kelimeler ve sık kelime öbekleri tek parça 
 
 ### Doğru kök dil modelini iyileştiriyor mu?
 
-Bu tokenizer için **henüz bilmiyoruz**. Deney sürüyor: aynı model, aynı hesap, yalnız tokenizer değişiyor; düz BPE, rastgele bölen ve köksüz sürümler ile Bilge'nin tokenizer'ı karşılaştırılıyor. Neye başarı deneceği koşulardan önce yazıldı: [deney planı](tok/deney_plani.md). Sonuç olumlu da olsa olumsuz da olsa buraya eklenecek.
+**Küçük modelde evet, ama az.** Aynı model (gövdesi 10,6 milyon parametre) aynı sayıda adımla sıfırdan eğitildi, yalnız tokenizer değişti. Her satır üç koşunun ortalaması; ölçü bit/bayt, düşük iyi:
+
+| Tokenizer | Web | Vikipedi | Haber ve edebiyat | Bozuk yazı |
+|---|---|---|---|---|
+| **EKİN 64 bin** | **1,368** | **1,418** | **1,585** | **2,292** |
+| Düz BPE 64 bin | 1,373 | 1,423 | 1,594 | 2,312 |
+| EKİN, kök bilgisi çıkarılmış | 1,375 | 1,426 | 1,599 | 2,304 |
+| Bilge-9B (144 bin) | 1,387 | 1,439 | 1,599 | 2,352 |
+
+| EKİN'in farkı (eksi iyi) | Web | Vikipedi | Haber ve edebiyat | Bozuk yazı |
+|---|---|---|---|---|
+| Bilge'ye göre | −%1,4 | −%1,4 | −%0,9 | −%2,6 |
+| Köksüz hâline göre | −%0,6 | −%0,6 | −%0,9 | −%0,5 |
+| Düz BPE'ye göre | −%0,4* | −%0,3* | −%0,6 | −%0,9 |
+
+\* p > 0,05: yön aynı ama fark kesin değil. Ötekilerde p < 0,05 ve üç koşunun üçü de aynı yönde.
+
+Kazanç kökten geliyor: kök bilgisi çıkarılınca dört testte de kötüleşti. Sık öbekler parça sayısını azaltıyor ama modeli iyileştirmiyor. Bilge ile farkın önemli bir bölümü ise kökten değil, sözlüğün yalnız Türkçeye ayrılmasından; düz BPE de Bilge'yi geçiyor. Bilge'nin tokenizer'ı çok dilli ve çok daha büyük bir model için yapıldı, bu yüzden sonuç büyük modellere genellenemez. [Deney planı](tok/deney_plani.md) koşulardan önce yazıldı; ev bilgisayarında kısaltmak gerekti, rastgele bölen sürüm ve büyük model koşulmadı. Bütün sayılar: [rapor/tokenizer_deneyi.json](rapor/tokenizer_deneyi.json).
 
 Daha küçük sözlüklü (16 bin) önceki denemede doğru kök %0,7 kazandırmıştı, ayrıntısı [aşağıda](#doğru-kök-dil-modeline-yarıyor-mu).
 
