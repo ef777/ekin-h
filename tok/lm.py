@@ -13,7 +13,7 @@ os.chdir(K)
 sys.path[:0] = [K, os.path.dirname(K), os.path.join(os.path.dirname(K), "ekin2")]
 KOL = {"B": "t/B64.ekt", "H": "t3/H64.ekt", "HB": "t/HB64_8.ekt", "HR": "t3/HR64.ekt", "E": "t3/E64.ekt", "G": "../veri/bilge_tokenizer.json", "H128": "t3/H128.ekt", "B128": "t/B128.ekt"}
 TEST = {"web": 2_000_000, "wiki": 2_000_000, "haber": 10**9, "bozuk": 2_000_000}
-BOY = {"k": (384, 6, 6, 40, 2500), "b": (640, 10, 10, 24, 4000)}          # boyut, kat, baş, yığın, adım
+BOY = {"k": (384, 6, 6, 40, 2500), "b": (640, 10, 10, 24, 4000), "h": (384, 6, 6, 40, 1000)}          # boyut, kat, baş, yığın, adım
 T = 384
 SINIF = ["eğitimde yok", "1-9", "10-99", "100-999", "1000-9999", "10 bin-99 bin", "100 bin+", "kelime dışı"]
 

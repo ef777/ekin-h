@@ -60,3 +60,4 @@ Tokenizer'lar kurulduktan sonra kesinleşen ayrıntılar:
 ## Sapmalar ve sonradan kesinleşenler
 
 - 17 Aralık, hiçbir koşu tamamlanmadan: adım sayısı küçük boyda 2.500, büyük boyda 4.000 olarak belirlendi (yığın 40 ve 24 dizi, dizi 384 parça). İlk düşünülen sayılar bunun yaklaşık iki katıydı; ev kartında bir günden uzun sürüyordu.
+- 17 Aralık akşamı, iki uzun koşu (B ve H, birer tohum) bittikten sonra: deney kısaltıldı. Ev bilgisayarında bellek yetmediği için uzun sıra yarıda kaldı. Yeni sıra: yalnız B, H, HB ve G; küçük boy, 1.000 adım, üçer tohum. HR, E, 128 binlik sürüm ve büyük boy koşulmadı, yani H3 ve boyla ilgili soru bu deneyde cevapsız. Kısaltma kararı alınırken görülen tek sonuç: H, B'den web metninde %0,6 iyiydi.

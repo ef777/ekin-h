@@ -3,7 +3,7 @@ import collections, glob, json, math, os
 import numpy as np
 K = os.path.dirname(os.path.abspath(__file__))
 R = collections.defaultdict(list)
-for y in sorted(glob.glob(os.path.join(K, "lm", "*_[kb]_[0-9].json"))):
+for y in sorted(glob.glob(os.path.join(K, "lm", "*_[kbh]_[0-9].json"))):
     d = json.load(open(y, encoding="utf-8")); R[d["boy"], d["tokenizer"]].append(d)
 
 
@@ -23,7 +23,7 @@ def belge(L, t):
 
 
 r, SON = np.random.default_rng(0), {}
-for boy in ("k", "b"):
+for boy in ("h", "k", "b"):
     A = [a for a in ("B", "E", "H", "HB", "HR", "G", "H128") if (boy, a) in R]
     if not A: continue
     print(f"\n== boy {boy}")

@@ -1,7 +1,7 @@
 """Dil modeli koşuları sırayla; her koşu ayrı süreç, biten atlanır, yarım kalan sürer.  python tok/kos.py"""
 import os, subprocess, sys
 K = os.path.dirname(os.path.abspath(__file__))
-SIRA = [(a, t, "k") for t in range(3) for a in ("B", "H", "G", "HB", "HR", "E")] + [("H128", t, "k") for t in range(3)] + [(a, t, "k") for t in (3, 4) for a in ("B", "H")] + [(a, t, "b") for t in range(2) for a in ("B", "H", "G")]
+SIRA = [(a, t, "h") for t in range(3) for a in ("B", "H", "HB", "G")]
 for a, t, b in SIRA:
     if os.path.exists(os.path.join(K, "lm", f"{a}_{b}_{t}.json")): continue
     for deneme in range(3):
