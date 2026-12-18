@@ -1,0 +1,109 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>EKİN: Türkçe dil araçları, tokenizer ve küçük bir dil modeli</title>
+<style>
+@page{size:A4;margin:15mm 20mm 14mm}
+body{font:9.9pt/1.42 "Segoe UI",sans-serif;color:#191919;margin:0}
+h1{font-size:21pt;line-height:1.2;margin:0 0 5pt;font-weight:700}
+h2{font-size:13pt;margin:16pt 0 4pt;break-after:avoid}
+h3{font-size:10.5pt;margin:10pt 0 3pt;break-after:avoid}
+p{margin:0 0 7.5pt} .ust{color:#666;margin-bottom:15pt}
+table{border-collapse:collapse;width:100%;margin:6pt 0 11pt;font-size:9.6pt;break-inside:avoid}
+th,td{text-align:right;padding:4pt 6pt;border-bottom:.6pt solid #ddd;vertical-align:top} th{font-weight:600;border-bottom:1pt solid #191919}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+code{font:9.4pt Consolas,monospace} img{display:block;width:74%;margin:4pt 0 7pt;break-inside:avoid}
+ul{margin:0 0 8pt;padding-left:15pt} li{margin-bottom:4pt} .not{font-size:9pt;color:#555}
+blockquote{margin:4pt 0 9pt;padding-left:9pt;border-left:2pt solid #ccc;color:#333;font-size:9.5pt}
+.kutu{break-inside:avoid}
+</style></head><body>
+<h1>EKİN: Türkçe dil araçları, tokenizer ve küçük bir dil modeli</h1>
+<p class="ust">EKİN-3 · EKİN tokenizer 2 ve akrabalık tablosu · EKİN-LM 150M · ef777 · 18 Aralık 2026 · github.com/ef777/ekin-h</p>
+
+<p><b>Özet.</b> EKİN, tek kişinin evdeki bir Intel Arc A770 ve kiralık bir Colab A100 ile yaptığı açık kaynak Türkçe araçlar dizisi. Bu rapor üç parçayı anlatıyor.</p>
+<ul>
+<li><b>EKİN-3</b> düz metinden cümleleri, kelimeleri, kökü, ekleri, sözlük hâlini, sözcük türünü ve cümle ögelerini çıkarıyor, yazımı düzeltiyor. Büyük boyu cümle ögelerinde (LAS) 73,2 alıyor; en güçlü rakip olan BERT'li Stanza 72,4. Bozuk yazıda fark büyüyor, cümle bölmede ise gerideyiz.</li>
+<li><b>EKİN tokenizer 2</b> 32, 64 ve 128 bin parçalık üç boyda. Bilge-9B'nin 144 binlik tokenizer'ına göre 64 binlik boy aynı metni %5-11, 128 binlik %13-19 daha az parçayla yazıyor. Kayıpsız ve aynı makinede 15-20 kat hızlı. Her boyla birlikte bir <b>akrabalık tablosu</b> geliyor. Küçük bir dil modeli deneyinde tokenizer ve tablo birlikte, Bilge'nin tokenizer'ına göre bit/bayt değerini %3,5-7,4 iyileştirdi. Kazancın çoğu tablodan geliyor ve eğitim uzadıkça küçülüyor.</li>
+<li><b>EKİN-LM 150M</b>, tek A100'de 4 saatte sıfırdan eğitilip sohbet için ayarlanan bir dil modeli. İlk dil modelimiz EKİN-H'nin (205M) doğrulama metninde 1,124 yerine 0,963 bit/bayt alıyor. Daha az parametre ve daha kısa eğitimle %14 daha iyi. EKİN-H performansı düşük olduğu için kaldırıldı. Yeni model Türkçeyi akıcı yazıyor ama bilgi uyduruyor.</li>
+</ul>
+
+<h2>1. EKİN-3: cümle çözümleyici</h2>
+<p>Cümleyi harf harf okuyan 25 milyon parametreli bir ağ. İsteyen yanına BERTurk tabanlı büyük boyu ekleyebilir (110 milyon parametre daha). Sayılar CoNLL-18 yarışmasının resmî ölçüsüyle, düz metinden başlanarak alındı. Test cümleleri (UD BOUN, Kenet, IMST) eğitimde ve ayar yaparken kullanılmadı. Her rakip, o derlemin kendi modeliyle çalıştırıldı.</p>
+<table><tr><th>Temiz metin</th><th>EKİN-3</th><th>EKİN-3 büyük</th><th>UDPipe 2</th><th>Stanza</th><th>Stanza, BERT'li</th></tr>
+<tr><td>Cümle ögeleri (LAS)</td><td>70,5</td><td><b>73,2</b></td><td>69,3</td><td>67,3</td><td>72,4</td></tr>
+<tr><td>Sözlük hâli</td><td><b>93,4</b></td><td><b>93,4</b></td><td><b>93,4</b></td><td>93,1</td><td>93,3</td></tr>
+<tr><td>Sözcük türü</td><td>91,3</td><td>91,8</td><td>87,4</td><td>91,7</td><td><b>91,9</b></td></tr>
+<tr><td>Cümle bölme</td><td>91,7</td><td>91,7</td><td>94,6</td><td><b>95,6</b></td><td><b>95,6</b></td></tr>
+<tr><td>LAS, Türkçe harfsiz yazım (<code>cok guzel</code>)</td><td>70,4</td><td><b>73,0</b></td><td>66,3</td><td>63,3</td><td>70,4</td></tr>
+<tr><td>LAS, her kelimede bir harf hatası</td><td>66,4</td><td><b>68,9</b></td><td>54,0</td><td>46,5</td><td>51,6</td></tr></table>
+<ul>
+<li><b>Büyük boy cümle ögelerinde önde:</b> BERT'li Stanza'ya karşı +0,76 puan (%95 aralık 0,34 ile 1,16). Küçük boy ondan 1,9 puan geride, ama UDPipe ve normal Stanza'nın önünde.</li>
+<li><b>Bozuk yazıdaki fark, yazım düzeltmenin modelin içinde olmasından geliyor.</b> Rakiplere önce ayrı bir düzeltici uygulanınca, harf hatalı metnin sözlük hâlinde UDPipe 3,2, Stanza 2,8 puan öne geçiyor. Bozuk yazım testleri yapay; EKİN-3 eğitimde aynı tür hataları gördü.</li>
+<li><b>Kök ayırma:</b> ekli kelimelerde kökü tam yerinden ayırmada testte %92,4, başka ekiplerin derlemlerinde %88,3.</li>
+<li><b>Zayıf yanlar:</b> Cümle bölmede gerideyiz, özellikle noktalama kullanılmayan yerlerde. Özel ad bulma deneysel: Vikipedi'de F1 85,8 (WikiANN), gündelik metinde zayıf. CPU'da saniyede yaklaşık 270 sözcük işliyor, Stanza 670.</li>
+</ul>
+<p><b>Öğretmen.</b> Harf gövdesi bir önceki model EKİN-2'den geldi. Üstüne yedi UD derleminin insan etiketleri ve 500 bin ham cümle eklendi. Ham cümleleri, yalnız UD eğitim cümleleriyle ince ayar yapılmış bir BERTurk (dbmdz, MIT) etiketledi. Küçük boy çalışırken BERT'e ihtiyaç duymuyor, ama doğruluğunun bir kısmını ondan öğrendi.</p>
+
+<h2>2. EKİN tokenizer 2 ve akrabalık tablosu</h2>
+<h3>Nasıl bölüyor</h3>
+<ul>
+<li><b>En az parça.</b> Önce geniş bir aday listesi çıkarılıyor. Sonra her aday çıkarılınca metnin kaç parça uzayacağı tam hesaplanarak liste 9 turda budanıyor. Kelimeler soldan sağa birleştirme sırasıyla değil, en az parçayı verecek şekilde bölünüyor. Eşitlikte kökün bittiği yer seçiliyor; kök bilgisi EKİN-3'ün çıkardığı 775 bin kök kaydından geliyor.</li>
+<li><b>Sık öbekler tek parça</b> ("olarak da", ". Bu"): 64 binlik sözlükte 8 bin öbek var. 1980-2035 arası yıllar da tek parça.</li>
+<li><b>Büyük harf işareti.</b> "YAPILANLAR" ile "yapılanlar" aynı parçaları kullanıyor, önüne bir işaret geliyor. İşaret yalnız daha az parça çıkarıyorsa kullanılıyor.</li>
+<li><b>Kayıpsız.</b> Bütün test metinleri ve 200 bin rastgele, bozuk ya da karışık yazılmış metin (emoji, başka alfabeler, Türkçe İ/ı) bayt bayt aynı geri geldi.</li>
+</ul>
+<img src="ekin_tok_parca.png">
+<p>32 binlik boy, sözlüğü Bilge'ninkinin beşte biri olduğu hâlde ona yakın kalıyor. Kıyas tam eşit değil: Bilge'nin sözlüğü kodu ve başka dilleri de kapsıyor, bizimki yalnız Türkçe metinle kuruldu.</p>
+<p><b>Hız</b> (aynı makine, web metni): tek çekirdekte 16-21 MB/sn, bütün çekirdeklerde 180-250 MB/sn. Bilge'nin tokenizer'ı (Hugging Face <code>tokenizers</code>) aynı ölçümde 1,2 ve 12,6 MB/sn.</p>
+
+<h3>Akrabalık tablosu</h3>
+<p>Bir dil modeli " kitap", "Kitap" ve " kitaplarımız" parçalarının akraba olduğunu ancak çok metin gördükten sonra öğrenir. Tablo bunu baştan söylüyor. Eğitim sırasında her parçanın gömmesi, kendi vektörü ile özelliklerinin vektörlerinin toplamı oluyor. Özellikler EKİN-3'ten gelen kök, ek dizisi (ünlü uyumu tek biçime indirilmiş), yazılış (küçük, ilk harf büyük, tamamı büyük), önündeki boşluk ve harf üçlüleri. Özellik vektörleri sıfırdan başlıyor, yani tablo takılınca model değişmiyor. Eğitim bitince toplam bir kez hesaplanıp sıradan gömme tablosuna yazılıyor. Model yine sıradan bir model; parametre sayısı ve kayıt biçimi değişmiyor. Çarpanlı gömme (Sennrich ve Haddow, 2016) ve harf üçlüleri (fastText) bilinen fikirler. Yeni olan, tablonun tokenizer'la birlikte gelmesi ve kökün Türkçe bir çözümleyiciden alınması.</p>
+
+<h3>Dil modeli deneyi</h3>
+<p>Aynı küçük Transformer (gövdesi 10,6 milyon parametre, 384 parça bağlam) her tokenizer için sıfırdan, aynı adım sayısıyla eğitildi. Ölçü bayt başına bit (düşük iyi), dört ayrı test metninde. Seçim yalnız geliştirme metniyle yapıldı. Plan koşulardan önce yazıldı (<code>tok/deney_plani2.md</code>), sonradan eklenenler de tarihleriyle orada.</p>
+<img src="ekin_tok_lm.png">
+<table><tr><th>Tablosuz Bilge'ye göre (eksi iyi)</th><th>Koşu</th><th>Web</th><th>Vikipedi</th><th>Haber</th><th>Bozuk</th></tr>
+<tr><td>Düz BPE, 64 bin</td><td>3</td><td>−1,0</td><td>−1,1</td><td>−0,3</td><td>−1,7</td></tr>
+<tr><td>EKİN tokenizer 1, 64 bin</td><td>3</td><td>−1,4</td><td>−1,4</td><td>−0,9</td><td>−2,6</td></tr>
+<tr><td>EKİN tokenizer 2, tablosuz, işaretsiz</td><td>1</td><td>−1,6</td><td>−1,7</td><td>−0,8</td><td>−3,0</td></tr>
+<tr><td>EKİN tokenizer 2, tablosuz</td><td>1</td><td>−2,4</td><td>−2,0</td><td>−1,0</td><td>−3,5</td></tr>
+<tr><td>EKİN 1 + satırları karıştırılmış tablo (denetim)</td><td>1</td><td>−1,3</td><td>−1,4</td><td>−0,6</td><td>−2,2</td></tr>
+<tr><td>EKİN 2 + yalnız yazılış ve harf üçlüsü</td><td>1</td><td>−5,3</td><td>−5,0</td><td>−2,7</td><td>−6,6</td></tr>
+<tr><td>Bilge + tablo</td><td>3</td><td>−5,5</td><td>−5,1</td><td>−2,7</td><td>−5,2</td></tr>
+<tr><td><b>EKİN tokenizer 2 + tablo</b></td><td>3</td><td><b>−6,9</b></td><td><b>−6,0</b></td><td><b>−3,5</b></td><td><b>−7,4</b></td></tr>
+<tr><td>Aynısı, 2,5 kat uzun eğitim (Bilge de uzun)</td><td>1</td><td>−4,9</td><td>−4,2</td><td>−2,5</td><td>−6,1</td></tr></table>
+<p class="not">Üç koşulu satırlarda dört testin hepsinde Welch p &lt; 0,005 ve üç koşu da aynı yönde. Tek koşulu satırlar yön gösterir, kanıt değildir.</p>
+<ul>
+<li><b>Kazancın çoğu tablodan geliyor.</b> Aynı tablo Bilge'nin tokenizer'ına takılınca Bilge de %5,5 iyileşiyor. İkisi de tabloyla kullanıldığında bizim tokenizer önde kalıyor ama fark küçük: web −%1,4, Vikipedi −%1,0, haber −%0,8, bozuk yazı −%2,4 (üç koşu, p &lt; 0,005).</li>
+<li><b>Tablo bilgisi gerçek.</b> Satırları karıştırılmış tablo hiçbir şey kazandırmadı.</li>
+<li><b>Tablonun içinde en büyük pay harf üçlülerinin.</b> Kök ve ek bilgisi olmayan tablo web metninde %3,7 kazandırdı, EKİN-3'ün kök ve ek bilgisi üstüne yaklaşık 1 puan ekledi.</li>
+<li><b>Büyük harf işareti küçük ama tutarlı.</b> Tablo takılıyken de web −%0,6, Vikipedi −%0,3, bozuk yazı −%0,4 (üç koşu); haberde fark yok. Önceden yazılan kurala göre ürüne girdi.</li>
+<li><b>Eğitim uzadıkça kazanç küçülüyor:</b> 2,5 kat uzun eğitimde web farkı %6,9'dan %4,9'a indi. Model akrabalığı zamanla kendisi de öğreniyor. Büyük ve uzun eğitilen modelde ne kalacağını bu deney söylemiyor.</li>
+<li><b>Tutmayanlar.</b> "Bilge'den katlarca iyi" hedefi tutmadı. Sık öbekler parça sayısını azaltıyor ama tek başına modeli iyileştirmiyor (ilk deney). Seyrek, büyük harfle başlayan kelimeler hâlâ parçalanıyor: "Zürafanın" → Z|ü|raf|a|nın. Dil modeli deneyleri yalnız 64 binlik boyla yapıldı.</li>
+</ul>
+
+<h2>3. EKİN-LM 150M</h2>
+<p><b>Neden yeni model.</b> İlk dil modelimiz EKİN-H, baytları okuyup H-Net gibi kendi bölen, Gated DeltaNet ve mHC kullanan 205 milyon parametreli bir modeldi. Colab'da 10 saat eğitildi, doğrulama metninde 1,124 bit/bayta indi. Aynı hesapla düz bir Transformer'ın daha iyi sonuç vereceğini ön denemeler gösteriyordu. EKİN-H performansı düşük olduğu için kaldırıldı.</p>
+<p><b>Model.</b> Düz bir Transformer: 14 katman, genişlik 768, 12 dikkat başı, 1024 parça bağlam. RMSNorm, RoPE, QK-norm, SwiGLU kullanıyor; giriş ve çıkış gömmesi ortak. Toplam 148 milyon parametre. Muon ve AdamW ile eğitildi. Tokenizer, EKİN tokenizer'ın ilk sürümü (64 bin); ikinci sürüm bu eğitim başladığında hazır değildi.</p>
+<p><b>Eğitim.</b> Colab'da tek A100'de 4 saat ön eğitim: Türkçe Vikipedi ve FineWeb-2'nin Türkçe bölümünden 1,94 milyar parça. Test metinleriyle örtüşen paragraflar eğitimden çıkarıldı. Ardından sohbet eğitimi yapıldı: merve/turkish_instructions, Aya'nın Türkçe bölümü, kendi yazdığımız tanışma ve yazım düzeltme örnekleri.</p>
+<img src="ekin_lm_egri.png">
+<table><tr><th></th><th>Parametre</th><th>Eğitim</th><th>Bit/bayt</th></tr>
+<tr><td>EKİN-LM 150M, EKİN-H'nin doğrulama metninde</td><td>148M</td><td>A100, 4 saat</td><td><b>0,963</b></td></tr>
+<tr><td>EKİN-H, aynı metin</td><td>205M</td><td>A100, 8 + 2 saat</td><td>1,124</td></tr></table>
+<p>Test metinlerinde: web 0,892, Vikipedi 0,962, haber ve edebiyat 1,226, bozuk yazı 1,683 bit/bayt. Doğru ve yanlış yazılmış cümle çiftlerinde doğruyu seçme %99,9, ek sırası çiftlerinde %99,98. Kıyas tam eşit değil: EKİN-H baytları okuyordu, EKİN-LM tokenizer kullanıyor. Ölçü ikisinde de bayt başına bit, bu yüzden karşılaştırılabilir.</p>
+<div class="kutu"><p><b>Nasıl konuşuyor.</b> Sorduğumuz sekiz sorudan dördü; sekizi de seçilmeden <code>lm/ornekler.txt</code> içinde:</p>
+<blockquote><b>Sağlıklı beslenmek için üç öneri ver.</b><br>1. Sebzeleri ve meyveleri bol miktarda tüketmeye çalışın. 2. Şekerli ve yağlı yiyeceklerden kaçının. 3. Yeterince uyuyun.<br><br>
+<b>İstanbul'un fethi hangi yıl oldu?</b><br>İstanbul'un fethi, 1453'te başladı. İstanbul'un fethinin birinci yılı olan 1457'de II. Mehmed komutasındaki Osmanlı ordusu tarafından fethedildi. (...)<br><br>
+<b>Fotosentez nedir, basitçe anlat.</b><br>Fotosentez, ışık enerjisini kimyasal enerjiye dönüştüren bir reaksiyondur. Işık enerjisi, ışığın kinetik enerjisine dönüştürülür ve fotonlar halinde yayılır. (...)<br><br>
+<b>5 ile 7'nin toplamı kaçtır?</b><br>5 ile 7'nin toplamı 6'dır.</blockquote></div>
+<p>Ekleri ve cümle yapısını doğru kuruyor, soru biçimine uygun cevap veriyor. Ama bilgileri uyduruyor, hesap yapamıyor ve bazen aynı cümleyi tekrarlamaya başlıyor. Bilge-9B'den 60 kat küçük ve çok daha az veri gördü, o yüzden onunla aynı ligde değil. Bilgi sorulacak bir asistan olarak değil, deneme ve araştırma modeli olarak kullanılmalı.</p>
+
+<h2>4. Önceki adımlar</h2>
+<p><b>EKİN-2</b> (16 milyon parametre) yalnız kök ve ek ayırıyordu. Ekli kelimede kökü tam yerinden ayırmada %91,5 ile Zemberek'i (%91,0) ve güçlendirilmiş zeyrek'i (%89,9) geçti. Bilge'nin tokenizer'ı bu ölçüde %15,5'te kaldı, ama zaten bu iş için yapılmadı. <b>EKİN tokenizer 1</b>, kökün bittiği yeri aşmayan bir sözlükle Bilge'den %1-4 az parça kullanıyordu. Dil modeli deneyinde kök bilgisi çıkarılınca dört testte de kötüleşti; yani kökün katkısı küçük ama gerçek (%0,5-0,9). Ayrıntılar: <code>rapor/EKIN2_raporu.pdf</code>.</p>
+
+<h2>5. Sınırlar ve lisans</h2>
+<ul>
+<li>Tokenizer ve tablo deneyleri küçük bir modelle yapıldı. Kazanç eğitim uzadıkça küçülüyor; milyarlarca parametrede ne kalacağı bilinmiyor.</li>
+<li>Bozuk yazım testleri yapay; gerçek forum ve mesaj metniyle ölçülmedi.</li>
+<li>EKİN-LM küçük bir model ve bilgi uyduruyor.</li>
+<li>Kod ve model dosyaları MIT lisanslı. EKİN-3'ün eğitiminde kullanılan UD Turkish-IMST derlemi CC BY-NC-SA, öteki UD derlemleri CC BY-SA 4.0. Kök ve akrabalık tabloları EKİN-3'ün çıktısından kurulduğu için, EKİN-3'ü ve bu tabloları ticari amaçla kullanmadan önce bu durumu değerlendirin.</li>
+</ul>
+<p class="not">Kaynaklar: Universal Dependencies, CoNLL-18 · Stanza · UDPipe 2 · BERTurk (dbmdz) · WikiANN · Zemberek · zeyrek · FineWeb-2 · Aya · merve/turkish_instructions · Bilge-9B (TÜBİTAK BİLGEM) · Muon · Sennrich ve Haddow 2016 · Bojanowski vd. 2017 (fastText) · MorphBPE (2026). Bu çalışmanın TÜBİTAK ile bir bağlantısı yoktur. Bütün sayılar: <code>tok/lm/</code>, <code>lm/olcum.json</code>, <code>rapor/ekin3.json</code>.</p>
+</body></html>

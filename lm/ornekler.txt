@@ -1,0 +1,24 @@
+SORU: Merhaba, sen kimsin? 
+CEVAP: Merhaba, ben İstanbul doğumluyum. 
+
+SORU: Türkiye'nin başkenti neresidir? 
+CEVAP: Ankara, Türkiye'nin başkenti ve en kalabalık şehri olan Ankara aynı zamanda Türkiye'nin en kalabalık şehirlerinden biridir. Türkiye'nin en çok ziyaret edilen şehirlerinden biri olmasına rağmen, şehir hem ekonomik hem de kültürel açıdan birçok etkinliğe ev sahipliği yapmaktadır. Ankara, Türkiye'nin başkenti ve Türkiye'nin en büyük ikinci şehridir ve yılda yaklaşık 2 milyon ziyaretçiyi ağırlamaktadır. 
+
+SORU: Kısa bir şiir yaz: kış ve kar hakkında. 
+CEVAP: Kış ve kar, kar ve yağmurun tadını çıkarmak. 
+
+SORU: Fotosentez nedir, basitçe anlat. 
+CEVAP: Fotosentez, ışık enerjisini kimyasal enerjiye dönüştüren bir reaksiyondur. Işık enerjisi, ışığın kinetik enerjisine dönüştürülür ve fotonlar halinde yayılır. Bu enerji daha sonra güneş ışığı gibi dış uzaya gönderilir ve bir protonu veya nötronu oluşturmak için kullanılır. Fotonlar, ısı enerjisi üretmek için enerjiyi güneşten gelen ışınlara dönüştürmek için protonları veya nötronları kullanır. 
+
+SORU: Sağlıklı beslenmek için üç öneri ver. 
+CEVAP: 1. Sebzeleri ve meyveleri bol miktarda tüketmeye çalışın. 2. Şekerli ve yağlı yiyeceklerden kaçının. 3. Yeterince uyuyun. 
+
+SORU: İstanbul'un fethi hangi yıl oldu? 
+CEVAP: İstanbul'un fethi, 1453'te başladı. İstanbul'un fethinin birinci yılı olan 1457'de II. Mehmed komutasındaki Osmanlı ordusu tarafından fethedildi. Fetihten sonra, İstanbul'un fethi ile İstanbul'un fethi arasında on yıl fark oldu. 
+
+SORU: Bir dilekçe nasıl yazılır? 
+CEVAP: Bir dilekçenin yazılması için bir dilekçe örneği; dilekçenin bir örneğini oluşturan dilekçelerin bir özetini içeren bir dilekçe örneği; dilekçenin bir örneğini oluşturan dilekçe örnekleri için örnek dilekçeler; bir örneğini oluşturan dilekçe örnekleri için örnek dilekçe örneği; bir örneğini oluşturan dilekçe örnekleri için örnek dilekçe örneği; bir örneğini oluşturan dilekçe örnekleri için örnek dilekçe örneği; bir örneğini oluşturan dilekçe örnekleri için örnek dilekçe örneği; bir örneğini oluşturan dilekçe örnekleri için örnek dilekçe örneği; bir örneğini oluşturan dilekçe örnekleri için örnek dilekçe örneği; bir örneğini oluşturan dilekçe örnekleri için örnek dilekçe örneği; 
+
+SORU: 5 ile 7'nin toplamı kaçtır? 
+CEVAP: 5 ile 7'nin toplamı 6'dır. 
+

@@ -1,10 +1,12 @@
 # EKİN
 
-Türkçe için açık kaynak dil araçları. Üç parçası var:
+Türkçe için açık kaynak dil araçları ve bir dil modeli.
 
 - **EKİN-3**: düz metni alır; kelimeleri, cümleleri, kökü, ekleri, sözlük hâlini, sözcük türünü, ek etiketlerini ve cümle ögelerini verir, yazımı düzeltir.
 - **EKİN tokenizer 2**: dil modelleri için 32, 64 ve 128 binlik tokenizer, her boyla bir akrabalık tablosu. `pip install "git+https://github.com/ef777/ekin-h#subdirectory=ekintok2"`
-- **EKİN-H**: ilk deneysel dil modeli.
+- **EKİN-LM 150M**: Türkçe için sıfırdan eğitilmiş, sohbet edebilen 148 milyon parametreli dil modeli.
+
+İlk dil modelimiz EKİN-H (205 milyon parametre) performansı düşük olduğu için depodan kaldırıldı, yerine EKİN-LM geldi. Bütün çalışmanın raporu: [rapor/EKIN_raporu.pdf](rapor/EKIN_raporu.pdf).
 
 ```
 $ python -m ekin3 "Kitaplarımızı evlerinden getirdiler."
@@ -12,6 +14,17 @@ $ python -m ekin3 "Kitaplarımızı evlerinden getirdiler."
   2 evlerinden         ev|ler|i|nden          ev             NOUN   obl          <- getirdiler
   3 getirdiler         getir|di|ler           getir          VERB   root         <- (kök)
 ```
+
+## English summary
+
+EKİN is a set of open Turkish language tools, built and trained by one person on a home GPU (Intel Arc A770) and a rented Colab A100.
+
+- **EKİN-3** (25M parameters, optional 110M large head) reads raw text character by character and returns sentences, words, roots, suffixes, lemmas, part-of-speech, morphological features and dependency relations, and fixes spelling. On the UD Turkish test sets (BOUN, Kenet, IMST; official CoNLL-18 scoring from raw text) the large version reaches 73.2 LAS against 72.4 for Stanza with BERT, 69.3 for UDPipe 2 and 67.3 for Stanza. On text without Turkish letters or with a typo in every word, its lead over the best competitor grows to 2.6 and 14.9 points. Sentence splitting is weaker than the competitors.
+- **EKİN tokenizer 2** comes in 32k, 64k and 128k sizes. It splits words at the root boundary when it has to split, picks the vocabulary that writes text with the fewest pieces, keeps frequent phrases and years as single pieces, and uses capital-letter markers. It is lossless and 15-20 times faster than the Bilge-9B tokenizer on the same machine. Against Bilge-9B (144k), the 64k size uses 5-11% fewer tokens and the 128k size 13-19% fewer.
+- **Kinship table.** Each tokenizer size ships with a table that tells a model, during training only, which pieces share a root, a suffix, a casing or character trigrams. After training it is folded into the ordinary embedding matrix. In a small controlled experiment (10.6M-parameter body, 3 seeds) the 64k tokenizer with its table improved bits-per-byte by 3.5-7.4% over the Bilge tokenizer. Most of that gain comes from the table, which also helps Bilge's own tokenizer, and it shrinks with longer training (4.9% at 2.5x steps). How much survives at real model scale is unknown.
+- **EKİN-LM 150M** is a plain Transformer trained from scratch in 4 hours on one A100 (1.94B tokens), then tuned for chat. It writes fluent Turkish but invents facts and fails at arithmetic. On the previous model's validation text it scores 0.963 bits per byte against 1.124 for our earlier 205M model EKİN-H, which it replaces.
+
+Everything is MIT licensed. EKİN-3 was trained partly on UD Turkish-IMST (CC BY-NC-SA); check this before commercial use of EKİN-3 and of the tables derived from its output. Full report (Turkish): [rapor/EKIN_raporu.pdf](rapor/EKIN_raporu.pdf).
 
 ## EKİN-3
 
@@ -77,6 +90,44 @@ Ayrıntısı ve kullanımı: [ekintok2/README.md](ekintok2/README.md). Kısaca, 
 | Aynı, 2,5 kat uzun eğitim (1 koşu) | −%4,9 | −%4,2 | −%2,5 | −%6,1 |
 
 Dil modelindeki kazancın çoğu akrabalık tablosundan geliyor ve eğitim uzadıkça küçülüyor. Tablo her tokenizer'a takılabilir. Deney planı koşulardan önce yazıldı: [tok/deney_plani2.md](tok/deney_plani2.md).
+
+## EKİN-LM 150M
+
+Türkçe için sıfırdan eğitilmiş, 148 milyon parametreli dil modeli. Soru sorulabilir, sohbet edilebilir. İlk dil modelimiz EKİN-H'nin yerini aldı.
+
+| Aynı doğrulama metni (2 MB, eğitimden ayrı tutuldu) | Parametre | Eğitim | Bit/bayt (düşük iyi) |
+|---|---:|---:|---:|
+| **EKİN-LM 150M** | 148M | A100'de 4 saat | **0,963** |
+| EKİN-H (kaldırıldı) | 205M | A100'de 8 + 2 saat | 1,124 |
+
+Daha az parametreyle ve daha kısa eğitimle %14 daha iyi. Kıyas tam eşit değil: EKİN-H baytları okuyordu, EKİN-LM tokenizer kullanıyor; ölçü ikisinde de bayt başına bit.
+
+Tokenizer deneyindeki test metinlerinde (eğitimden çıkarıldı): web 0,892, Vikipedi 0,962, haber ve edebiyat 1,226, bozuk yazı 1,683 bit/bayt. Doğru ve yanlış yazılmış cümle çiftlerinde doğruyu seçme %99,9, ek sırası çiftlerinde %99,98.
+
+**Nasıl eğitildi.** Düz bir Transformer: 14 katman, genişlik 768, 12 dikkat başı, 1024 parçalık bağlam; RMSNorm, RoPE, QK-norm, SwiGLU, giriş ve çıkış gömmesi ortak; Muon ve AdamW. Tokenizer, EKİN tokenizer'ın ilk sürümü (64 bin); tokenizer 2 bu eğitim başladığında hazır değildi. Colab'da tek A100'de 4 saat ön eğitim, Türkçe Vikipedi ve FineWeb-2'nin Türkçe bölümünden 1,94 milyar parça. Ardından sohbet eğitimi: [merve/turkish_instructions](https://huggingface.co/datasets/merve/turkish_instructions), [Aya](https://huggingface.co/datasets/CohereLabs/aya_dataset)'nın Türkçe bölümü, kendi yazdığımız tanışma ve yazım düzeltme örnekleri. Kod `lm/` klasöründe.
+
+**Nasıl konuşuyor.** Türkçesi akıcı, ekleri ve cümle yapısını doğru kuruyor. Ama küçük bir model: bilgileri uyduruyor, hesap yapamıyor, bazen aynı cümleyi tekrarlamaya başlıyor. Bilgi sorulacak bir asistan değil, deneme ve araştırma modeli. Seçilmemiş örnekler ([lm/ornekler.txt](lm/ornekler.txt)):
+
+> **Sağlıklı beslenmek için üç öneri ver.**
+> 1. Sebzeleri ve meyveleri bol miktarda tüketmeye çalışın. 2. Şekerli ve yağlı yiyeceklerden kaçının. 3. Yeterince uyuyun.
+>
+> **Türkiye'nin başkenti neresidir?**
+> Ankara, Türkiye'nin başkenti ve en kalabalık şehri olan Ankara aynı zamanda Türkiye'nin en kalabalık şehirlerinden biridir. (...)
+>
+> **İstanbul'un fethi hangi yıl oldu?**
+> İstanbul'un fethi, 1453'te başladı. İstanbul'un fethinin birinci yılı olan 1457'de II. Mehmed komutasındaki Osmanlı ordusu tarafından fethedildi. (...)
+>
+> **5 ile 7'nin toplamı kaçtır?**
+> 5 ile 7'nin toplamı 6'dır.
+
+```bash
+pip install torch numpy "git+https://github.com/ef777/ekin-h#subdirectory=ekintok2"
+curl -LO https://github.com/ef777/ekin-h/releases/download/v0.4/ekin_lm_150m_sohbet.pt
+curl -LO https://github.com/ef777/ekin-h/releases/download/v0.3/ekin_tok_64k.ekt
+cd lm && python konus.py ../ekin_lm_150m_sohbet.pt ../ekin_tok_64k.ekt
+```
+
+Sohbet eğitimi almamış ham model: `ekin_lm_150m.pt`. Model önceki soruları hatırlamaz; CPU'da da çalışır.
 
 ## EKİN tokenizer (ilk sürüm)
 
@@ -208,40 +259,9 @@ b.sinirlar("Kitaplarımızı okudular.")               # metindeki konumlar: [(0
 
 **Nasıl eğitildi?** Tamamı evdeki Intel Arc A770'te, bir gecede: 75 dakika bozulmuş harfleri geri bulma, makinenin etiketlediği 500 bin cümle, sonra yedi Türkçe derlemden 57.780 cümlenin insan etiketleri.
 
-## EKİN-H: ilk sürüm ve dil modeli
+## EKİN-H
 
-Buradan sonrası ilk denemeyi anlatır. O modelin bölücüsü soldan sağa okuyordu ve klasik araçların gerisinde kalmıştı (o günkü ölçüyle temiz metinde %67,6, zeyrek %78,9; EKİN-2'nin testinde ve ölçüsünde %67,9). Ayrıntısı [ilk raporda](rapor/EKIN_Bilge_tokenizer_raporu.pdf). Eski bölücü `bol.py` ve v0.1 dosyalarıyla hâlâ çalışır.
-
-### Dil modelini denemek
-
-```bash
-curl -LO https://github.com/ef777/ekin-h/releases/download/v0.1/ekin_h_205m.safetensors
-python sohbet.py ekin_h_205m.safetensors
-```
-
-205 milyon parametreli ham bir model. Sohbet eğitimi almadı, yalnız yazının devamını tahmin eder. Ekleri ve cümle yapısını çoğunlukla doğru kurar, ama konu birkaç cümlede dağılır ve bilgileri uydurur. Önbellek kullanmadığı için yavaş yazar.
-
-### Nasıl yapıldı
-
-**Mimari.** Model UTF-8 baytlarını okur. H-Net'teki gibi iki aşamada böler: baytlardan eklere, eklerden kelime boyundaki gruplara. Ana ağ bu gruplar üzerinde çalışır, sonra çıktı tekrar baytlara açılır. Ana ağda her üç Gated DeltaNet katmanını bir kapılı attention katmanı izler; aralarında çok akışlı artık bağlantılar (mHC) var. Eğitimde Muon ve AdamW kullanıldı. Harflerin ortasından (`ç`, `ş`, `ğ` iki bayttır) bölmek yasak.
-
-**Eğitim.** Türkçe Vikipedi ve FineWeb-2'nin Türkçe bölümü. İlk denemeler Intel Arc A770'te, 205M model Colab'da A100'de 8 + 2 saat eğitildi ve toplamda yaklaşık 3,7 GB metin gördü. Bu, aynı boydaki iyi modellerin gördüğünün çok küçük bir kısmı.
-
-**İlk deneme tutmadı.** 8 saat serbest öğrenen model kökleri rastgele bölmeden bile kötü koruyordu. Örneklere göz atınca ekleri buluyor gibi görünüyordu, ölçünce öyle olmadığı çıktı. Sınır sayısını ayarlayan kayıp, sınırların *nereye* düşeceğini belirlemiyor.
-
-**Düzeltme.** Türkçe çözümleyici zeyrek ile 188 bin kelimelik bir kök ve ek sözlüğü çıkardım ve iki saat boyunca modele doğru sınırları gösteren ek bir kayıp ekledim. Kelimelerin %5'ini bilerek dışarıda bıraktım; model onların ek sınırlarını da 0,90 F1 ile buluyor. Yani ekleri kendi kendine keşfetmedi, öğretildi, ama öğrendiğini görmediği kelimelere taşıyor.
-
-**Bedeli.** Bit/bayt değeri (BPB, düşük iyi) yerel testte 1,124'ten 1,195'e çıktı, %6,3 kötüleşti. Aynı 2 saati serbest eğitimle geçiren bir model eğitmediğim için gerçek bedeli bilmiyorum.
-
-**Klasik modelle ön deneme.** Intel Arc A770'te, aynı test metninde:
-
-| | Parametre | Süre | Görülen metin | BPB |
-|---|---:|---:|---:|---:|
-| Klasik Transformer, BPE 32K | 44M | 60 dk | 261 MB | **1,389** |
-| EKİN, kök etiketi yok | 55M | 60 dk | ~60 MB | 1,747 |
-| EKİN, kök etiketi yok | 55M | 240 dk | ~245 MB | 1,504 |
-
-Klasik model önde. Kıyas tam eşit değil: klasik modelin öğrenme hızı sonunda sıfıra indirilmişti, EKİN'inki indirilmemişti. 205M modelin 1,124'ü çok daha fazla hesapla elde edildi, bu tabloyla kıyaslanamaz.
+İlk sürümdeki bayt okuyan dil modeli EKİN-H (205M) ve onun soldan sağa okuyan bölücüsü, performansı düşük olduğu için depodan kaldırıldı. Yerine [EKİN-LM 150M](#ekin-lm-150m) geldi. Eski dosyalar v0.1 sürümünde ve git geçmişinde duruyor.
 
 ## Ölçümleri tekrarlamak
 
@@ -255,7 +275,7 @@ EKİN-2 betikleri `ekin2/` içinde ve o klasörden çalıştırılır. Intel GPU
 | Test | `son_olc.py`, `tek_bozuk.py`, `analiz.py`, `uzlasi.py`, `tavan.py` |
 | Dil modeli yarışı | `lm_hazirla.py say` → `bolucu_kelime.py` → `lm_hazirla.py kur` → `lm_egit.py` → `lm_analiz.py` |
 
-İlk sürümün ölçümü: `python testler/kiyas.py --cihaz cuda`, adımlar dosyaların başında.
+EKİN-LM: `lm/veri.py` → `lm/egit.py` → `lm/iyilestir.py`, ölçüm `lm/olc.py`. Tokenizer 2 deneyi: `tok/kos.py`, `tok/kiyas.py`, plan `tok/deney_plani2.md`.
 
 ## Dosyalar
 
@@ -267,9 +287,10 @@ EKİN-2 betikleri `ekin2/` içinde ve o klasörden çalıştırılır. Intel GPU
 | `rapor/ekin3.json` | EKİN-3 son sınavının bütün sayıları |
 | `ekin2/bolucu.py`, `ekin2/model.py` | EKİN-2 bölücüsü: Python arayüzü, komut satırı, ağ |
 | `ekin2/` içindeki diğerleri | EKİN-2 eğitimi ve bütün karşılaştırmalar |
-| `ekin/`, `bol.py`, `sohbet.py` | EKİN-H dil modeli ve ilk bölücü |
-| `egit.py`, `veri_hazirla.py`, `colab/` | EKİN-H eğitimi |
-| `testler/`, `rapor/` | İlk sürümün ölçümleri, raporlar |
+| `ekintok2/` | Tokenizer 2 paketi: Python, Hugging Face arayüzü, akrabalık tablosu |
+| `lm/` | EKİN-LM 150M: ağ, veri hazırlığı, eğitim, sohbet eğitimi, ölçüm, sohbet |
+| `veri_hazirla.py` | EKİN-2 deneylerinin eğitim metni |
+| `rapor/` | Raporlar ve bütün sayılar |
 
 ## Eksikler
 
@@ -281,7 +302,7 @@ EKİN-2 betikleri `ekin2/` içinde ve o klasörden çalıştırılır. Intel GPU
 
 ## Kaynaklar
 
-[H-Net](https://arxiv.org/abs/2507.07955) · [Gated DeltaNet](https://arxiv.org/abs/2412.06464) · [flash-linear-attention](https://github.com/fla-org/flash-linear-attention) · [Muon](https://kellerjordan.github.io/posts/muon/) · [Stanza](https://stanfordnlp.github.io/stanza/) · [UDPipe 2](https://ufal.mff.cuni.cz/udpipe/2) · [BERTurk](https://huggingface.co/dbmdz/bert-base-turkish-128k-cased) · [WikiANN](https://huggingface.co/datasets/unimelb-nlp/wikiann) · [zeyrek](https://github.com/obulat/zeyrek) · [Zemberek](https://github.com/ahmetaa/zemberek-nlp) · [deasciifier](https://github.com/emres/turkish-deasciifier) · [MorphBPE](https://aclanthology.org/2026.findings-acl.2068/) · [Morpheus](https://arxiv.org/abs/2606.18717) · [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) · [Universal Dependencies](https://universaldependencies.org) · [Bilge-9B](https://huggingface.co/BILGEM-AI/Bilge-9B-base)
+[Muon](https://kellerjordan.github.io/posts/muon/) · [Stanza](https://stanfordnlp.github.io/stanza/) · [UDPipe 2](https://ufal.mff.cuni.cz/udpipe/2) · [BERTurk](https://huggingface.co/dbmdz/bert-base-turkish-128k-cased) · [WikiANN](https://huggingface.co/datasets/unimelb-nlp/wikiann) · [zeyrek](https://github.com/obulat/zeyrek) · [Zemberek](https://github.com/ahmetaa/zemberek-nlp) · [deasciifier](https://github.com/emres/turkish-deasciifier) · [MorphBPE](https://aclanthology.org/2026.findings-acl.2068/) · [Morpheus](https://arxiv.org/abs/2606.18717) · [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) · [Universal Dependencies](https://universaldependencies.org) · [Bilge-9B](https://huggingface.co/BILGEM-AI/Bilge-9B-base) · [Aya](https://huggingface.co/datasets/CohereLabs/aya_dataset) · [merve/turkish_instructions](https://huggingface.co/datasets/merve/turkish_instructions) · [fastText alt kelime](https://arxiv.org/abs/1607.04606) · [Sennrich ve Haddow 2016](https://aclanthology.org/W16-2209/)
 
 Bilge'nin tokenizer dosyası ve eğitim metinleri bu depoda yok. TÜBİTAK ile bir bağlantısı yoktur.
 
