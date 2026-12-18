@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ekintok"
+version = "2.0.0"
+description = "Türkçe için kök hizalı, kayıpsız tokenizer ve akrabalık tablosu"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "ef777" }]
+requires-python = ">=3.9"
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+hf = ["transformers>=4.45"]
+akraba = ["torch>=2.1"]
+
+[project.urls]
+Depo = "https://github.com/ef777/ekin-h"
+
+[tool.setuptools]
+packages = ["ekintok"]
+
+[tool.setuptools.package-data]
+ekintok = ["*.dll", "*.so", "*.dylib"]

@@ -3,7 +3,7 @@
 Türkçe için açık kaynak dil araçları. Üç parçası var:
 
 - **EKİN-3**: düz metni alır; kelimeleri, cümleleri, kökü, ekleri, sözlük hâlini, sözcük türünü, ek etiketlerini ve cümle ögelerini verir, yazımı düzeltir.
-- **EKİN tokenizer**: dil modelleri için kök hizalı, kayıpsız, hızlı bir tokenizer.
+- **EKİN tokenizer 2**: dil modelleri için 32, 64 ve 128 binlik tokenizer, her boyla bir akrabalık tablosu. `pip install "git+https://github.com/ef777/ekin-h#subdirectory=ekintok2"`
 - **EKİN-H**: ilk deneysel dil modeli.
 
 ```
@@ -64,7 +64,21 @@ for cumle in e("Kitabını evde unutmuş.", hizli=True):
 
 Büyük boy için `ekin3_buyuk.pt`, özel adlar için `ekin3_ozel.pt` aynı klasöre indirilir; ilki `--buyuk` ile açılır ve `pip install tokenizers` ister.
 
-## EKİN tokenizer
+## EKİN tokenizer 2
+
+Ayrıntısı ve kullanımı: [ekintok2/README.md](ekintok2/README.md). Kısaca, Bilge-9B'nin tokenizer'ına göre:
+
+| | Web | Vikipedi | Haber ve edebiyat | Bozuk yazı |
+|---|---:|---:|---:|---:|
+| Parça sayısı, 64 bin | −%7,6 | −%10,8 | −%7,7 | −%5,0 |
+| Parça sayısı, 128 bin | −%16,6 | −%19,2 | −%16,3 | −%13,3 |
+| Küçük dil modeli, 64 bin + akrabalık tablosu (bit/bayt, 3 koşu) | −%6,9 | −%6,0 | −%3,5 | −%7,4 |
+| Aynı, Bilge'ye de aynı tablo takılınca | −%1,4 | −%1,0 | −%0,8 | −%2,4 |
+| Aynı, 2,5 kat uzun eğitim (1 koşu) | −%4,9 | −%4,2 | −%2,5 | −%6,1 |
+
+Dil modelindeki kazancın çoğu akrabalık tablosundan geliyor ve eğitim uzadıkça küçülüyor. Tablo her tokenizer'a takılabilir. Deney planı koşulardan önce yazıldı: [tok/deney_plani2.md](tok/deney_plani2.md).
+
+## EKİN tokenizer (ilk sürüm)
 
 Dil modeli eğitenler için. Sık kelimeler ve sık kelime öbekleri tek parça olur; bölünmesi gereken kelime önce kökünün bittiği yerden bölünür. Kök bilgisi tabloda durduğu için çalışırken model gerekmez.
 
@@ -274,3 +288,5 @@ Bilge'nin tokenizer dosyası ve eğitim metinleri bu depoda yok. TÜBİTAK ile b
 ## Lisans
 
 Kod ve yayınlanan model dosyaları [MIT](LICENSE) lisanslıdır. Eğitim ve ölçümde kullanılan veri kümeleri kendi lisanslarına tabidir ve bu depoda yer almaz.
+
+**Ticari kullanım için dikkat:** EKİN-3'ün eğitiminde kullanılan UD Turkish-IMST derlemi CC BY-NC-SA lisanslıdır (öteki UD derlemleri CC BY-SA 4.0). EKİN-3 modelleri ve onların çıktısından kurulan kök ve akrabalık tabloları için ticari kullanımdan önce bu durumu kendiniz değerlendirin. Yazım düzeltmede kullanılan BERTurk MIT lisanslıdır.

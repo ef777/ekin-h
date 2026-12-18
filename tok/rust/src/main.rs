@@ -1,4 +1,4 @@
-use ekintok::{egit, Tokenizer};
+use ekintok::{egit, kur2, Tokenizer};
 use std::time::Instant;
 
 fn belgeler(yol: &str) -> Vec<u8> {
@@ -18,7 +18,7 @@ fn main() {
             let ham: Vec<Vec<u8>> = a[4..].iter().map(|y| belgeler(y)).collect();
             let m: Vec<&str> = ham.iter().flat_map(|b| ayir(b)).collect();
             let t = Instant::now();
-            let k = egit::say(&m, 3);
+            let k = egit::say(&m, 3, false);
             eprintln!("{} belge, {} ayrı ön parça, {:.0} sn", m.len(), k.len(), t.elapsed().as_secs_f32());
             for x in a[3].split(',') {
                 let p: Vec<&str> = x.splitn(4, ':').collect();
@@ -28,6 +28,22 @@ fn main() {
                 let tok = egit::egit(&k, &m, kok, &ay);
                 tok.kaydet(p[3]).unwrap();
                 eprintln!("{} {} parça, {} birleşme, {} kök kaydı, {:.0} sn", p[3], tok.parcalar.len(), tok.birlesme.len(), tok.kokler.len(), t.elapsed().as_secs_f32());
+            }
+        }
+        // ekintok kur2 <kok.tsv> <boy:öbek:işaret 0|1:kök 0|1:büyük harf işareti 0|1:çıktı>[,...] <metin>...
+        Some("kur2") => {
+            let ham: Vec<Vec<u8>> = a[4..].iter().map(|y| belgeler(y)).collect();
+            let m: Vec<&str> = ham.iter().flat_map(|b| ayir(b)).collect();
+            let t = Instant::now();
+            let k = egit::say(&m, 3, true);
+            eprintln!("{} belge, {} ayrı ön parça, {:.0} sn", m.len(), k.len(), t.elapsed().as_secs_f32());
+            let kok = egit::kok_oku(&a[2], false).unwrap();
+            for x in a[3].split(',') {
+                let p: Vec<&str> = x.splitn(6, ':').collect();
+                let t = Instant::now();
+                let tok = kur2::kur(&k, &m, kok.clone(), &kur2::Ayar { boy: p[0].parse().unwrap(), obek: p[1].parse().unwrap(), isaret: p[2] == "1", kok: p[3] == "1", buyuk: p[4] == "1", egim: 0.002 });
+                tok.kaydet(p[5]).unwrap();
+                eprintln!("{} {} parça, {} kök kaydı, {:.0} sn", p[5], tok.parcalar.len(), tok.kokler.len(), t.elapsed().as_secs_f32());
             }
         }
         Some("olc") => {
@@ -43,6 +59,11 @@ fn main() {
                 let c = t.toplu(&m);
                 let cok = bayt as f64 / s.elapsed().as_secs_f64() / 1e6;
                 let ayni = m.iter().zip(&c).all(|(x, v)| t.coz(v) == x.as_bytes()) && c.iter().map(|v| v.len()).sum::<usize>() == v.len();
+                for (x, v) in m.iter().zip(&c) { let d = t.coz(v); if d != x.as_bytes() {
+                    let i = d.iter().zip(x.as_bytes()).position(|(a, b)| a != b).unwrap_or(0).saturating_sub(20);
+                    eprintln!("BOZUK: {:?} != {:?}", String::from_utf8_lossy(&x.as_bytes()[i..(i + 60).min(x.len())]), String::from_utf8_lossy(&d[i.min(d.len())..(i + 60).min(d.len())]));
+                    break;
+                } }
                 println!("{y:32} sözlük {:6}  {:10} parça  {:.3} bayt/parça  tek çekirdek {tek:.0} MB/s  hepsi {cok:.0} MB/s  kayıpsız: {}", t.parcalar.len(), v.len(), bayt as f64 / v.len() as f64, if ayni { "evet" } else { "HAYIR" });
             }
         }

@@ -10,16 +10,22 @@ pub const RAKAM: u8 = 2;
 pub const BOSLUK: u8 = 3;
 pub const SATIR: u8 = 4;
 
-pub struct Siniflar([u8; 65536]);
+/// İkinci alan: 1900-2099 arası yıllar tek ön parça mı
+pub struct Siniflar([u8; 65536], bool);
 
 impl Siniflar {
     pub fn yeni() -> Box<Self> {
-        let mut t = Box::new(Siniflar([0; 65536]));
+        let mut t = Box::new(Siniflar([0; 65536], false));
         for i in 0..65536u32 {
             if let Some(c) = char::from_u32(i) {
                 t.0[i as usize] = Self::hesapla(c);
             }
         }
+        t
+    }
+    pub fn yeni2() -> Box<Self> {
+        let mut t = Self::yeni();
+        t.1 = true;
         t
     }
     fn hesapla(c: char) -> u8 {
@@ -56,7 +62,7 @@ impl Siniflar {
         let mut j = i + u;
         match k {
             HARF => (self.harfler(s, j), true),
-            RAKAM => (self.rakamlar(s, j, 2), false),
+            RAKAM => (if self.yil(s, i) { i + 4 } else { self.rakamlar(s, j, 2) }, false),
             SATIR => (self.bosluklar(s, i), false),
             _ => {
                 if j < n {
@@ -66,7 +72,7 @@ impl Siniflar {
                     }
                     if s[i] == b' ' {
                         if k2 == RAKAM {
-                            return (self.rakamlar(s, j + u2, 2), false);
+                            return (if self.yil(s, j) { j + 4 } else { self.rakamlar(s, j + u2, 2) }, false);
                         }
                         if k2 == DIGER {
                             j += u2;
@@ -77,6 +83,10 @@ impl Siniflar {
                 if k == BOSLUK { (self.bosluklar(s, i), false) } else { (self.noktalar(s, j), false) }
             }
         }
+    }
+    fn yil(&self, s: &[u8], i: usize) -> bool {
+        self.1 && i + 4 <= s.len() && (s[i..i + 2] == *b"19" || s[i..i + 2] == *b"20") && s[i + 2..i + 4].iter().all(u8::is_ascii_digit)
+            && s.get(i + 4).is_none_or(|b| !b.is_ascii_digit()) && (i == 0 || !s[i - 1].is_ascii_digit())
     }
     #[inline(always)]
     fn harfler(&self, s: &[u8], mut j: usize) -> usize {

@@ -10,8 +10,8 @@ import time
 import numpy as np
 K = os.path.dirname(os.path.abspath(__file__))
 os.chdir(K)
-sys.path[:0] = [K, os.path.dirname(K), os.path.join(os.path.dirname(K), "ekin2")]
-KOL = {"B": "t/B64.ekt", "H": "t3/H64.ekt", "HB": "t/HB64_8.ekt", "HR": "t3/HR64.ekt", "E": "t3/E64.ekt", "G": "../veri/bilge_tokenizer.json", "H128": "t3/H128.ekt", "B128": "t/B128.ekt"}
+sys.path[:0] = [K, os.path.dirname(K), os.path.join(os.path.dirname(K), "v2")]
+KOL = {"N8b": "t4/a8b.ekt", "N0": "t4/a0.ekt", "N8": "t4/a8.ekt", "N14": "t4/a14.ekt", "B": "t/B64.ekt", "H": "t3/H64.ekt", "HB": "t/HB64_8.ekt", "HR": "t3/HR64.ekt", "E": "t3/E64.ekt", "G": "../veri/bilge_tokenizer.json", "H128": "t3/H128.ekt", "B128": "t/B128.ekt"}
 TEST = {"web": 2_000_000, "wiki": 2_000_000, "haber": 10**9, "bozuk": 2_000_000}
 BOY = {"k": (384, 6, 6, 40, 2500), "b": (640, 10, 10, 24, 4000), "h": (384, 6, 6, 40, 1000)}          # boyut, kat, baş, yığın, adım
 T = 384
@@ -84,12 +84,12 @@ def hazirla():
     for ad in sys.argv[2:] or KOL:
         c = Cevir(ad)
         y, _ = c.akis(M)
-        assert c.bayt[y].sum() == sum(len(m.encode()) + 1 for m in M), ad
+        assert abs(c.bayt[y].sum() / sum(len(m.encode()) + 1 for m in M) - 1) < (1e-3 if ad == "N8b" else 1e-12), ad
         np.save(f"lm/{ad}_egitim.npy", y)
         for t, D in TS.items():
             z, b = c.akis(D)
             np.savez(f"lm/{ad}_{t}.npz", ids=z, sinir=b)
-            assert c.bayt[z].sum() == sum(len(m.encode()) + 1 for m in D)
+            assert abs(c.bayt[z].sum() / sum(len(m.encode()) + 1 for m in D) - 1) < (1e-3 if ad == "N8b" else 1e-12)      # büyük harf işaretinde i/ı boyları oynar
         print(ad, c.boy, "sözlük", len(y), "parça", round(c.bayt[y].sum() / len(y), 3), "bayt/parça", flush=True)
 
 
@@ -105,8 +105,14 @@ def kosu(ad, tohum, boy):
         return print(YOL, "zaten var")
     torch.xpu.set_per_process_memory_fraction(.75)
     torch.manual_seed(tohum)
+    tam, (ad, _, oz) = ad, ad.partition("+")                          # "H+F": akrabalık tablosu, "H+Fk": aynı tablo, satırları karışık (denetim)
     c = Cevir(ad)
     V, bayt_t = c.boy, c.bayt
+    if oz:
+        q = np.load(f"t4/{ad}_{oz[:2] if oz[1:2] in '234' else 'F'}.npz")
+        tab, NO = q["tablo"], len(q["ad"]) + 1
+        if oz.endswith("k"):
+            tab = tab[np.random.default_rng(0).permutation(V)]
 
     DILIM = 2 ** 26 // V
 
@@ -156,6 +162,9 @@ def kosu(ad, tohum, boy):
             super().__init__()
             s.g = nn.Embedding(V, d)
             nn.init.normal_(s.g.weight, std=.02)
+            if oz:
+                s.f = nn.Parameter(torch.zeros(NO, d))
+                s.register_buffer("tab", torch.from_numpy(tab.astype(np.int64)), persistent=False)
             s.b = nn.ModuleList(Blok() for _ in range(n))
             s.s = Norm(d)
             f = torch.outer(torch.arange(T).float(), 10000.0 ** (-torch.arange(0, d // h, 2).float() / (d // h)))
@@ -163,9 +172,20 @@ def kosu(ad, tohum, boy):
             s.register_buffer("si", f.sin())
             s.register_buffer("m", torch.full((T, T), -1e4).triu(1))
 
-        def forward(s, x):
+        def W(s):
+            """gömme tablosu: parçanın kendisi + özelliklerinin toplamı"""
+            if not oz:
+                return s.g.weight
+            if getattr(s, "sabit", None) is not None:
+                return s.sabit
+            f, w = s.f.index_fill(0, torch.zeros(1, dtype=torch.long, device=s.f.device), 0), s.g.weight
+            for j in range(s.tab.shape[1]):                          # sütun sütun: bellek sözlük x en kadar şişmesin
+                w = w + F.embedding(s.tab[:, j], f)
+            return w
+
+        def forward(s, x, W=None):
             L = x.shape[1]
-            z = s.g(x) * 8
+            z = F.embedding(x, s.W() if W is None else W) * 8
             for b in s.b:
                 z = b(z, s.c[:L], s.si[:L], s.m[:L, :L])
             return s.s(z)
@@ -173,7 +193,8 @@ def kosu(ad, tohum, boy):
         @torch.no_grad()
         def bedel(s, z, y):
             """parça başına nat (ölçüm)"""
-            return torch.cat([F.cross_entropy(F.linear(a, s.g.weight).float(), b, reduction="none") for a, b in zip(z.flatten(0, 1).split(DILIM), y.flatten().split(DILIM))]).view(y.shape)
+            W = s.W()
+            return torch.cat([F.cross_entropy(F.linear(a, W).float(), b, reduction="none") for a, b in zip(z.flatten(0, 1).split(DILIM), y.flatten().split(DILIM))]).view(y.shape)
 
     m = LM().to("xpu")
     mu = [p for p in m.b.parameters() if p.ndim == 2]
@@ -204,11 +225,11 @@ def kosu(ad, tohum, boy):
     adim, bayt, egri, gecen = 0, 0, [], 0.0
     if os.path.exists(YOL + ".pt"):
         q = torch.load(YOL + ".pt", map_location="cpu", weights_only=False)
-        m.load_state_dict(q["m"])
+        m.load_state_dict({k: v for k, v in q["m"].items() if k != "tab"})
         for o, z in zip(O, q["o"]):
             o.load_state_dict(z)
         adim, bayt, egri, gecen = q["adim"], q["bayt"], q["egri"], q["gecen"]
-    print(ad, boy, tohum, f"{sum(p.numel() for p in m.parameters()) / 1e6:.1f} M parametre ({sum(p.numel() for p in m.b.parameters()) / 1e6:.1f} M gövde)", "devam" if adim else "", flush=True)
+    print(tam, boy, tohum, f"{sum(p.numel() for p in m.parameters()) / 1e6:.1f} M parametre ({sum(p.numel() for p in m.b.parameters()) / 1e6:.1f} M gövde)", "devam" if adim else "", flush=True)
     t0, dev = time.time() - gecen, np.load(f"lm/{ad}_web.npz")["ids"]
     dev = dev[:np.searchsorted(np.cumsum(bayt_t[dev]), 500_000)]
     if os.environ.get("HIZ"):
@@ -223,7 +244,8 @@ def kosu(ad, tohum, boy):
             for g in o.param_groups:
                 g["lr"] = g["lr0"] * lr
         with torch.autocast("xpu", dtype=torch.bfloat16):
-            k = Bedel.apply(m(X[:, :-1]).flatten(0, 1), m.g.weight, X[:, 1:].flatten())
+            W = m.W()
+            k = Bedel.apply(m(X[:, :-1], W).flatten(0, 1), W, X[:, 1:].flatten())
         k.backward()
         torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0)
         for o in O:
@@ -239,11 +261,29 @@ def kosu(ad, tohum, boy):
             sys.exit("!! NaN")
         if adim % 500 == 0 or adim == ADIM:
             egri.append((adim, bayt, float(nll(dev).sum() / np.log(2) / bayt_t[dev].sum())))
-            print(f"{ad}/{boy}/{tohum} adım {adim} | {(time.time() - t0) / 60:.1f} dk | {bayt / 1e6:.0f} MB | BPB {egri[-1][2]:.4f} | {torch.xpu.max_memory_allocated() / 1e9:.1f} GB", flush=True)
+            print(f"{tam}/{boy}/{tohum} adım {adim} | {(time.time() - t0) / 60:.1f} dk | {bayt / 1e6:.0f} MB | BPB {egri[-1][2]:.4f} | {torch.xpu.max_memory_allocated() / 1e9:.1f} GB", flush=True)
             if adim % 1000 == 0:
                 torch.save({"m": m.state_dict(), "o": [o.state_dict() for o in O], "adim": adim, "bayt": bayt, "egri": egri, "gecen": time.time() - t0}, YOL + ".tmp")
                 os.replace(YOL + ".tmp", YOL + ".pt")
-    R = {"tokenizer": ad, "sozluk": V, "boy": boy, "tohum": tohum, "adim": ADIM, "egitim_bayt": bayt, "egri": egri, "dk": (time.time() - t0) / 60, "bpb": {}, "belge": {}}
+    with torch.no_grad():
+        m.sabit = m.W()                                             # eğitim bitti: toplam bir kez hesaplanır
+
+    @torch.no_grad()
+    def kisa(L):
+        """kısa dizilerin toplam bedeli, toplu"""
+        S, o = sorted(range(len(L)), key=lambda i: len(L[i])), np.zeros(len(L))
+        for q in range(0, len(S), 64):
+            G = S[q:q + 64]
+            u = max(len(L[i]) for i in G) - 1
+            X, Y = np.zeros((len(G), u), np.int64), np.zeros((len(G), u), np.int64)
+            for j, i in enumerate(G):
+                X[j, :len(L[i]) - 1], Y[j, :len(L[i]) - 1] = L[i][:-1], L[i][1:]
+            with torch.autocast("xpu", dtype=torch.bfloat16):
+                l = m.bedel(m(torch.from_numpy(X).to("xpu")), torch.from_numpy(Y).to("xpu")).cpu().numpy()
+            for j, i in enumerate(G):
+                o[i] = l[j, :len(L[i]) - 1].sum()
+        return o
+    R = {"tokenizer": tam, "sozluk": V, "boy": boy, "tohum": tohum, "adim": ADIM, "egitim_bayt": bayt, "egri": egri, "dk": (time.time() - t0) / 60, "bpb": {}, "belge": {}}
     for t in TEST:
         z = np.load(f"lm/{ad}_{t}.npz")
         y, b = nll(z["ids"]) / np.log(2), z["sinir"][:-1]
@@ -251,15 +291,17 @@ def kosu(ad, tohum, boy):
         R["bpb"][t], R["belge"][t] = float(y.sum() / B_.sum()), [np.round(np.add.reduceat(y, b), 2).tolist(), B_.tolist()]
         if t in ("web", "wiki"):                                     # parçanın bedeli baytlarına eşit dağıtılır, baytlar kelime sıklığına göre toplanır
             n, sinif = bayt_t[z["ids"]], np.load(f"lm/sinif_{t}.npy")
+            if n.sum() != len(sinif):
+                continue
             top, say = np.bincount(sinif, np.repeat(y / n, n), 8), np.bincount(sinif, minlength=8)
             R.setdefault("siklik", {})[t] = {SINIF[i]: [float(top[i] / say[i]), int(say[i])] for i in range(8) if say[i]}
-    for ad_, dosya in (("uyum", "../ekin2/lm/cift.json"), ("ek_sirasi", "lm/ek_sirasi.json")):
+    for ad_, dosya in (("uyum", "../v2/lm/cift.json"), ("ek_sirasi", "lm/ek_sirasi.json")):
         C = json.load(open(dosya, encoding="utf-8"))
         M = c.toplu([x[k] for x in C for k in ("dogru", "yanlis")])
-        P = [nll(np.concatenate([[c.ayir], z])[:T]).sum() for z in M]
+        P = kisa([np.concatenate([[c.ayir], z])[:T].astype(np.int64) for z in M])
         R[ad_] = 100 * float(np.mean([a < b for a, b in zip(P[::2], P[1::2])]))
     json.dump(R, open(YOL + ".json", "w", encoding="utf-8"), ensure_ascii=False)
-    print("SONUÇ", ad, boy, tohum, R["bpb"], "uyum", round(R["uyum"], 2), "ek sırası", round(R["ek_sirasi"], 2), flush=True)
+    print("SONUÇ", tam, boy, tohum, R["bpb"], "uyum", round(R["uyum"], 2), "ek sırası", round(R["ek_sirasi"], 2), flush=True)
     if os.path.exists(YOL + ".pt"):
         os.remove(YOL + ".pt")
 

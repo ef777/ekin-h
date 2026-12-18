@@ -1,5 +1,6 @@
 //! EKİN tokenizer: kök hizalı, kayıpsız, bayt temelli.
 pub mod egit;
+pub mod kur2;
 pub mod parca;
 
 use ahash::{AHashMap, AHashSet};
@@ -25,11 +26,18 @@ pub struct Tokenizer {
     agac: AHashMap<u64, (u32, u32)>,
     /// iki baytın birleşmesi, doğrudan adresli
     ikili: Vec<u32>,
+    /// ikinci nesil: parça bedelleri (doluysa en az parçalı bölme kullanılır) ve en uzun parça
+    pub bedel: Vec<f32>,
+    ara_agac: BaytAgaci,
+    isaret: bool,
+    /// büyük harf işaretleri (parça 256 ve 257) kullanılıyor mu
+    pub buyuk: bool,
     kimlik: u64,
 }
 
 static SAYAC: AtomicU64 = AtomicU64::new(1);
 const SIHIR: &[u8; 8] = b"EKINTOK1";
+const SIHIR2: &[u8; 8] = b"EKINTOK2";
 
 /// Küçük harfe çevirir (Türkçe I/İ); bayt boyu değişebilen harflerde None: o kelime bölünmez.
 pub fn kucuk(w: &[u8], y: &mut Vec<u8>) -> bool {
@@ -51,6 +59,33 @@ pub fn kucuk(w: &[u8], y: &mut Vec<u8>) -> bool {
         }
     }
     true
+}
+
+/// Büyük harf işaretleri: sonraki kelimenin ilk harfi / bütün harfleri büyük
+pub const ILK: u32 = 256;
+pub const HEPSI: u32 = 257;
+
+/// `kucuk`un tersi: ilk harfi ya da bütün harfleri büyütür (Türkçe i/ı)
+pub fn buyut(w: &[u8], hepsi: bool, y: &mut Vec<u8>) {
+    let mut i = 0;
+    let mut bitti = false;
+    while i < w.len() {
+        let b = w[i];
+        let n = if b < 0x80 { 1 } else if b < 0xE0 { 2 } else if b < 0xF0 { 3 } else { 4 }.min(w.len() - i);
+        if bitti { y.extend(&w[i..i + n]); i += n; continue; }
+        let x = if n == 2 { w[i + 1] } else { 0 };
+        let harf = match b {
+            b'i' => { y.extend("İ".as_bytes()); true }
+            b'a'..=b'z' => { y.push(b - 32); true }
+            0xC4 if x == 0xB1 => { y.push(b'I'); true }                                        // ı
+            0xC3 if (0xA0..=0xBE).contains(&x) && x != 0xB7 => { y.extend([0xC3, x - 32]); true }
+            0xC4 if x == 0x9F => { y.extend([0xC4, 0x9E]); true }                              // ğ
+            0xC5 if x == 0x9F => { y.extend([0xC5, 0x9E]); true }                              // ş
+            _ => { y.extend(&w[i..i + n]); std::str::from_utf8(&w[i..i + n]).is_ok_and(|s| s.chars().all(char::is_alphabetic)) }
+        };
+        i += n;
+        bitti = harf && !hepsi;
+    }
 }
 
 /// Ön parçanın harf kısmının başladığı yer
@@ -84,15 +119,137 @@ pub fn kok_sonu(w: &[u8], kokler: &Esle<u8>, ara: &mut Vec<u8>) -> usize {
     if i < w.len() { i } else { 0 }
 }
 
+/// Parçaların bayt ağacı; dallar açık adresli tek tabloda: anahtar = düğüm << 8 | bayt
+#[derive(Default)]
+struct BaytAgaci { dal: Vec<(u32, u32)>, biten: Vec<u32> }
+impl BaytAgaci {
+    #[inline(always)]
+    fn yer(a: u32) -> usize { (a as u64).wrapping_mul(0x9E3779B97F4A7C15).rotate_left(26) as usize }
+    fn kur(p: &[Vec<u8>]) -> Self {
+        let toplam: usize = p.iter().map(|x| x.len()).sum();
+        let mut t = BaytAgaci { dal: vec![(YOK, 0); (toplam * 2).next_power_of_two()], biten: vec![YOK] };
+        let m = t.dal.len() - 1;
+        for (no, x) in p.iter().enumerate() {
+            let mut d = 0u32;
+            for &b in x {
+                let a = d << 8 | b as u32;
+                let mut i = Self::yer(a) & m;
+                while t.dal[i].0 != a && t.dal[i].0 != YOK { i = (i + 1) & m; }
+                if t.dal[i].0 == YOK { t.dal[i] = (a, t.biten.len() as u32); t.biten.push(YOK); }
+                d = t.dal[i].1;
+            }
+            t.biten[d as usize] = no as u32;
+        }
+        t
+    }
+    #[inline(always)]
+    fn in_(&self, d: u32, b: u8) -> u32 {
+        let (a, m) = (d << 8 | b as u32, self.dal.len() - 1);
+        let mut i = Self::yer(a) & m;
+        loop {
+            let e = self.dal[i];
+            if e.0 == a { return e.1; }
+            if e.0 == YOK { return YOK; }
+            i = (i + 1) & m;
+        }
+    }
+}
+
 impl Tokenizer {
     pub fn kur(parcalar: Vec<Vec<u8>>, birlesmeler: &[(u32, u32, u32)], kokler: Esle<u8>, obek_basi: Esle<u8>) -> Self {
         let sozluk = parcalar.iter().enumerate().map(|(i, p)| (p.clone().into_boxed_slice(), i as u32)).collect();
         let birlesme = birlesmeler.iter().map(|&(a, b, c)| ((a, b), c)).collect();
         let mut ikili = vec![YOK; 65536];
         for &(a, b, c) in birlesmeler { if a < 256 && b < 256 { ikili[(a << 8 | b) as usize] = c; } }
-        let mut t = Tokenizer { ikili, parcalar, sozluk, birlesme, kokler, obek_basi, sinif: Siniflar::yeni(), agac: AHashMap::new(), kimlik: SAYAC.fetch_add(1, Ordering::Relaxed) };
+        let mut t = Tokenizer { ikili, parcalar, sozluk, birlesme, kokler, obek_basi, bedel: vec![], ara_agac: BaytAgaci::default(), isaret: false, buyuk: false, sinif: Siniflar::yeni(), agac: AHashMap::new(), kimlik: SAYAC.fetch_add(1, Ordering::Relaxed) };
         t.agac_kur();
         t
+    }
+
+    pub fn kur2(parcalar: Vec<Vec<u8>>, bedel: Vec<f32>, kokler: Esle<u8>, obek_basi: Esle<u8>, isaret: bool, buyuk: bool) -> Self {
+        let sozluk = parcalar.iter().enumerate().map(|(i, p)| (p.clone().into_boxed_slice(), i as u32)).collect();
+        let ara_agac = BaytAgaci::kur(&parcalar);
+        let mut t = Tokenizer { ikili: vec![], parcalar, sozluk, birlesme: AHashMap::new(), kokler, obek_basi, ara_agac, bedel, isaret, buyuk, sinif: Siniflar::yeni2(), agac: AHashMap::new(), kimlik: SAYAC.fetch_add(1, Ordering::Relaxed) };
+        t.agac_kur();
+        t
+    }
+
+    /// Kelimeyi olduğu gibi ya da "büyük harf işareti + küçük yazılışı" olarak böler; hangisi kısaysa
+    pub fn kelime2(&self, w: &[u8], harfli: bool, yasak: u32, ara: &mut Vec<u8>, cikti: &mut Vec<u32>) {
+        if let Some(&i) = self.sozluk.get(w) { if i != yasak { cikti.push(i); return; } }
+        let kok = |w: &[u8], ara: &mut Vec<u8>| if harfli && !self.kokler.is_empty() { kok_sonu(w, &self.kokler, ara) } else { 0 };
+        let bas = cikti.len();
+        self.enaz(w, kok(w, ara), yasak, cikti);
+        let n = cikti.len() - bas;
+        if !self.buyuk || !harfli || n < 3 { return; }
+        let h = harf_basi(w);
+        if !kucuk(&w[h..], ara) { return; }
+        let mut k = w[..h].to_vec();
+        k.extend_from_slice(ara);
+        if k == w { return; }
+        let mut y = Vec::with_capacity(w.len() + 2);
+        let mut isaret = YOK;
+        for (no, hepsi) in [(ILK, false), (HEPSI, true)] {
+            y.clear();
+            buyut(&k, hepsi, &mut y);
+            if y == w { isaret = no; break; }
+        }
+        if isaret == YOK || isaret == yasak { return; }
+        let mut z = Vec::new();
+        let kk = kok(&k, ara);
+        self.enaz(&k, kk, yasak, &mut z);
+        if z.len() + 1 < n && z.iter().all(|&i| !(128..258).contains(&i)) {
+            cikti.truncate(bas);
+            cikti.push(isaret);
+            cikti.extend(z);
+        }
+    }
+
+    /// En düşük bedelli bölünüş. k > 0 ise önce k'de kesilir (kökün bittiği yer). `yasak` parça yokmuş gibi davranılır.
+    pub fn enaz(&self, w: &[u8], k: usize, yasak: u32, cikti: &mut Vec<u32>) {
+        if let Some(&i) = self.sozluk.get(w) { if i != yasak { cikti.push(i); return; } }
+        if k > 0 && k < w.len() {
+            self.dilim(&w[..k], yasak, cikti);
+            return self.dilim(&w[k..], yasak, cikti);
+        }
+        self.dilim(w, yasak, cikti)
+    }
+
+    fn dilim(&self, w: &[u8], yasak: u32, cikti: &mut Vec<u32>) {
+        if let Some(&i) = self.sozluk.get(w) { if i != yasak { cikti.push(i); return; } }
+        let n = w.len();
+        if n > 250 {                                                                           // olağan dışı uzun dizi
+            let k = (1..=240).rev().find(|&k| w[k] & 0xC0 != 0x80).unwrap_or(240);
+            self.dilim(&w[..k], yasak, cikti);
+            return self.dilim(&w[k..], yasak, cikti);
+        }
+        let mut en = [(f32::INFINITY, 0u32, 0u8); 256];                                        // [son]: (bedel, parça, parçanın başı)
+        en[0].0 = 0.0;
+        for i in 0..n {
+            let b = en[i].0;
+            if b == f32::INFINITY { continue; }
+            let y = b + self.bedel[w[i] as usize] + 0.5;                                       // çıplak bayt: son çare
+            if y < en[i + 1].0 { en[i + 1] = (y, w[i] as u32, i as u8); }
+            if w[i] & 0xC0 == 0x80 { continue; }
+            let mut d = 0;
+            for j in i + 1..=n {
+                d = self.ara_agac.in_(d, w[j - 1]);
+                if d == YOK { break; }
+                let p = self.ara_agac.biten[d as usize];
+                if p != YOK && p != yasak {
+                    let y = b + self.bedel[p as usize];
+                    if y < en[j].0 { en[j] = (y, p, i as u8); }
+                }
+            }
+        }
+        let (bas, mut j) = (cikti.len(), n);
+        while j > 0 { cikti.push(en[j].1); j = en[j].2 as usize; }
+        cikti[bas..].reverse();
+    }
+
+    /// Öbeğe girebilir mi: kelime ya da (izin varsa) satır sonu içermeyen noktalama
+    pub fn obeklik(w: &[u8], harfli: bool, isaret: bool) -> bool {
+        harfli || isaret && w.iter().all(|b| !b.is_ascii_digit() && *b != b'\n' && *b != b'\r') && w.iter().any(|b| !b.is_ascii_whitespace())
     }
 
     /// Kelimenin düğümü kendi parça numarasıdır; daha derin düğümler sözlüğün bittiği yerden sayılır
@@ -102,7 +259,7 @@ impl Tokenizer {
             let (mut i, mut k) = (0, Vec::new());
             while i < p.len() && std::str::from_utf8(p).is_ok() {
                 let (j, h) = self.sinif.sonraki(p, i);
-                match self.sozluk.get(&p[i..j]) { Some(&x) if h => k.push(x), _ => { k.clear(); break } }
+                match self.sozluk.get(&p[i..j]) { Some(&x) if Self::obeklik(&p[i..j], h, self.isaret) => k.push(x), _ => { k.clear(); break } }
                 i = j;
             }
             if k.len() < 2 || !self.obek_basi.contains_key(self.parcalar[k[0] as usize].as_slice()) { continue; }
@@ -153,6 +310,7 @@ impl Tokenizer {
             cikti.push(i);
             return;
         }
+        if !self.bedel.is_empty() { return self.kelime2(w, harfli, YOK, ara, cikti); }
         let k = if harfli && !self.kokler.is_empty() { kok_sonu(w, &self.kokler, ara) } else { 0 };
         self.bpe(&w[..k], cikti);
         self.bpe(&w[k..], cikti);
@@ -188,7 +346,7 @@ impl Tokenizer {
         self.kelime(w, harfli, &mut ara, &mut o.havuz);
         o.ara = ara;
         let n = o.havuz.len() - yer;
-        let k = if n == 1 { Kayit { n: 1, yer: o.havuz.pop().unwrap(), obek: harfli as u32 } } else { Kayit { n: n as u32, yer: yer as u32, obek: 0 } };
+        let k = if n == 1 { Kayit { n: 1, yer: o.havuz.pop().unwrap(), obek: Self::obeklik(w, harfli, self.isaret) as u32 } } else { Kayit { n: n as u32, yer: yer as u32, obek: 0 } };
         let k = Kayit { obek: if k.obek == 1 { if self.obek_basi.contains_key(w) { 2 } else { 1 } } else { 0 }, ..k };
         match a { Some(a) => o.kisa.ekle(a, k), None => { o.uzun.insert(w.into(), k); } }
         k
@@ -241,8 +399,21 @@ impl Tokenizer {
 
     pub fn coz(&self, ids: &[u32]) -> Vec<u8> {
         let mut y = Vec::with_capacity(ids.len() * 5);
+        if !self.buyuk {
+            for &i in ids { y.extend(&self.parcalar[i as usize]); }
+            return y;
+        }
+        let mut kip = 0;                                                                       // 1: ilk harf büyüyecek, 2: kelimenin ilk parçası, 3: sonraki parçaları
         for &i in ids {
-            y.extend(&self.parcalar[i as usize]);
+            if i == ILK { kip = 1; continue; }
+            if i == HEPSI { kip = 2; continue; }
+            let p = &self.parcalar[i as usize];
+            if kip == 3 && (p[0] == 0 || std::str::from_utf8(p).map_or(true, |s| !s.chars().next().is_some_and(char::is_alphabetic))) { kip = 0; }
+            match kip {
+                0 => y.extend(p),
+                1 => { buyut(p, false, &mut y); if std::str::from_utf8(p).is_ok_and(|s| s.chars().any(char::is_alphabetic)) { kip = 0; } }
+                _ => { buyut(p, true, &mut y); kip = 3; }
+            }
         }
         y
     }
@@ -252,10 +423,11 @@ impl Tokenizer {
     }
 
     pub fn kaydet(&self, yol: &str) -> std::io::Result<()> {
-        let mut y = SIHIR.to_vec();
+        let mut y = if self.bedel.is_empty() { SIHIR } else { SIHIR2 }.to_vec();
         let u = |y: &mut Vec<u8>, v: usize| y.extend((v as u32).to_le_bytes());
         u(&mut y, self.parcalar.len());
         for p in &self.parcalar { y.extend((p.len() as u16).to_le_bytes()); y.extend(p); }
+        if !self.bedel.is_empty() { y.push(self.isaret as u8 | (self.buyuk as u8) << 1); for b in &self.bedel { y.extend(b.to_le_bytes()); } }
         let mut b: Vec<_> = self.birlesme.iter().map(|(&(a, b), &c)| (c, a, b)).collect();
         b.sort_unstable();
         u(&mut y, b.len());
@@ -272,7 +444,8 @@ impl Tokenizer {
     pub fn yukle(yol: &str) -> std::io::Result<Self> {
         let y = std::fs::read(yol)?;
         let hata = || std::io::Error::new(std::io::ErrorKind::InvalidData, "geçersiz tokenizer dosyası");
-        if y.get(..8) != Some(SIHIR) { return Err(hata()); }
+        let iki = y.get(..8) == Some(SIHIR2);
+        if !iki && y.get(..8) != Some(SIHIR) { return Err(hata()); }
         let mut i = 8;
         let mut al = |n: usize| -> std::io::Result<&[u8]> { let p = y.get(i..i + n).ok_or_else(hata)?; i += n; Ok(p) };
         macro_rules! u32_al { () => { u32::from_le_bytes(al(4)?.try_into().unwrap()) } }
@@ -280,6 +453,8 @@ impl Tokenizer {
         let n = u32_al!();
         let mut p = Vec::with_capacity(n as usize);
         for _ in 0..n { p.push(dizi_al!().to_vec()); }
+        let (mut isaret, mut bedel) = (0, vec![]);
+        if iki { isaret = al(1)?[0]; for _ in 0..n { bedel.push(f32::from_le_bytes(al(4)?.try_into().unwrap())); } }
         let n = u32_al!();
         let mut b = Vec::with_capacity(n as usize);
         for _ in 0..n { b.push((u32_al!(), u32_al!(), u32_al!())); }
@@ -290,7 +465,7 @@ impl Tokenizer {
             for _ in 0..n { let w: Box<[u8]> = dizi_al!().into(); let v = al(1)?[0]; e.insert(w, v); }
         }
         let [k, o] = t;
-        Ok(Self::kur(p, &b, k, o))
+        Ok(if iki { Self::kur2(p, bedel, k, o, isaret & 1 != 0, isaret & 2 != 0) } else { Self::kur(p, &b, k, o) })
     }
 }
 

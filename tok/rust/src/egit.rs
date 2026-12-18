@@ -10,8 +10,8 @@ use std::collections::BinaryHeap;
 pub struct Ayar { pub boy: usize, pub obek: usize, pub kok: bool, pub rastgele: bool, pub butun: bool }
 
 /// Her ön parça -> (sayı, harf öbeği mi); sık olandan seyreğe
-pub fn say(metinler: &[&str], en_az: u32) -> Vec<(Box<[u8]>, u32, bool)> {
-    let s = Siniflar::yeni();
+pub fn say(metinler: &[&str], en_az: u32, iki: bool) -> Vec<(Box<[u8]>, u32, bool)> {
+    let s = if iki { Siniflar::yeni2() } else { Siniflar::yeni() };
     let t = metinler.par_chunks(metinler.len() / 96 + 1).map(|b| {
         let mut t: Esle<(u32, bool)> = Esle::default();
         for m in b {
@@ -123,7 +123,7 @@ pub fn egit(kelimeler: &[(Box<[u8]>, u32, bool)], metinler: &[&str], kokler: Esl
         sayi.remove(&p);
         for q in yeni.into_keys() { if let Some(&n) = sayi.get(&q) { if n > 0 { yigin.push((n, true, std::cmp::Reverse(q))); } } }
     }
-    let obek_basi = if a.obek > 0 { obekler(kelimeler, &dizi, metinler, a.obek, &mut parcalar) } else { Esle::default() };
+    let obek_basi = if a.obek > 0 { obekler(kelimeler, &dizi, metinler, a.obek, &mut parcalar, false) } else { Esle::default() };
     // bütünü zaten sözlükte olan kelime için kök kaydı gerekmez; ötekiler, metinde bir kez bile geçse, kökünden bölünür
     let mut kokler = if a.kok { kokler } else { Esle::default() };
     let _ = a.rastgele;
@@ -137,13 +137,13 @@ pub fn egit(kelimeler: &[(Box<[u8]>, u32, bool)], metinler: &[&str], kokler: Esl
 
 /// Yan yana sık gelen tek parçalık kelimeler öbek olur. Turlar hâlinde: her turda metin o ana kadarki öbeklerle yazılır,
 /// komşu çiftler yeniden sayılır; böylece çakışan öbekler iki kez sayılmaz. Sonunda gerçekte az kullanılan öbekler atılır.
-fn obekler(kelimeler: &[(Box<[u8]>, u32, bool)], dizi: &[(Vec<u32>, usize)], metinler: &[&str], adet: usize, parcalar: &mut Vec<Vec<u8>>) -> Esle<u8> {
+pub fn obekler(kelimeler: &[(Box<[u8]>, u32, bool)], dizi: &[(Vec<u32>, usize)], metinler: &[&str], adet: usize, parcalar: &mut Vec<Vec<u8>>, isaret: bool) -> Esle<u8> {
     const TUR: usize = 10;
     const EN_UZUN: usize = 5;                                                                  // kelime
     const ORNEK: usize = 900_000_000;                                                          // bayt; bellek sınırı
-    let tek: Vec<usize> = (0..kelimeler.len()).filter(|&i| kelimeler[i].2 && dizi[i].0.len() == 1).collect();
+    let tek: Vec<usize> = (0..kelimeler.len()).filter(|&i| Tokenizer::obeklik(&kelimeler[i].0, kelimeler[i].2, isaret) && dizi[i].0.len() == 1).collect();
     let no: Esle<u32> = tek.iter().enumerate().map(|(n, &i)| (kelimeler[i].0.clone(), n as u32 + 1)).collect();
-    let s = Siniflar::yeni();
+    let s = if isaret { Siniflar::yeni2() } else { Siniflar::yeni() };
     let toplam: usize = metinler.iter().map(|m| m.len()).sum();
     let adim = toplam / ORNEK + 1;
     let secili: Vec<&str> = metinler.iter().copied().step_by(adim).collect();
@@ -152,7 +152,7 @@ fn obekler(kelimeler: &[(Box<[u8]>, u32, bool)], dizi: &[(Vec<u32>, usize)], met
         let (m, mut i, mut y) = (m.as_bytes(), 0, Vec::with_capacity(m.len() / 5));
         while i < m.len() {
             let (j, h) = s.sonraki(m, i);
-            let w = if h { no.get(&m[i..j]).copied().unwrap_or(0) } else { 0 };
+            let w = if h || isaret { no.get(&m[i..j]).copied().unwrap_or(0) } else { 0 };
             if w != 0 || y.last() != Some(&0) { y.push(w); }
             i = j;
         }
