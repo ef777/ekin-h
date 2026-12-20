@@ -19,7 +19,7 @@ $ python -m ekin3 "Kitaplarımızı evlerinden getirdiler."
 
 EKİN is a set of open Turkish language tools, built and trained by one person on a home GPU (Intel Arc A770) and a rented Colab A100.
 
-- **EKİN-3** (25M parameters, optional 110M large head) reads raw text character by character and returns sentences, words, roots, suffixes, lemmas, part-of-speech, morphological features and dependency relations, and fixes spelling. On the UD Turkish test sets (BOUN, Kenet, IMST; official CoNLL-18 scoring from raw text) the large version reaches 73.2 LAS against 72.4 for Stanza with BERT, 69.3 for UDPipe 2 and 67.3 for Stanza. On text without Turkish letters or with a typo in every word, its lead over the best competitor grows to 2.6 and 14.9 points. Sentence splitting is weaker than the competitors. Version 0.5 adds **EKİN-3a**, the same small network retrained on labels from an ensemble of three teachers (BERTurk, ELECTRA, Cosmos BERT large). The gains are small: 70.8 LAS against 70.6, sentence splitting 92.3 against 91.5, 67.0 against 66.4 LAS with a typo in every word. It now downloads itself on first use and has JSON output and a local web interface.
+- **EKİN-3** (25M parameters, optional 110M large head) reads raw text character by character and returns sentences, words, roots, suffixes, lemmas, part-of-speech, morphological features and dependency relations, and fixes spelling. On the UD Turkish test sets (BOUN, Kenet, IMST; official CoNLL-18 scoring from raw text) the large version reaches 73.2 LAS against 72.4 for Stanza with BERT, 69.3 for UDPipe 2 and 67.3 for Stanza. On text without Turkish letters or with a typo in every word, its lead over the best competitor grows to 2.6 and 14.9 points. Sentence splitting is weaker than the competitors. Version 0.5 adds **EKİN-3a**, the same small network retrained on labels from an ensemble of three teachers (BERTurk, ELECTRA, Cosmos BERT large). The gains are small: 70.8 LAS against 70.6, sentence splitting 92.3 against 91.5, 67.0 against 66.4 LAS with a typo in every word. It now downloads itself on first use and has JSON output and a local web interface. A second, faster option, **EKİN-3h** (32M parameters, a narrow character layer followed by wide layers over word chunks), runs about 1.9 times faster on CPU with slightly better parsing (71.2 LAS, sentence splitting 94.0) and slightly worse lemmas on misspelled text.
 - **EKİN tokenizer 2** comes in 32k, 64k and 128k sizes. It splits words at the root boundary when it has to split, picks the vocabulary that writes text with the fewest pieces, keeps frequent phrases and years as single pieces, and uses capital-letter markers. It is lossless and 15-20 times faster than the Bilge-9B tokenizer on the same machine. Against Bilge-9B (144k), the 64k size uses 5-11% fewer tokens and the 128k size 13-19% fewer.
 - **Kinship table.** Each tokenizer size ships with a table that tells a model, during training only, which pieces share a root, a suffix, a casing or character trigrams. After training it is folded into the ordinary embedding matrix. In a small controlled experiment (10.6M-parameter body, 3 seeds) the 64k tokenizer with its table improved bits-per-byte by 3.5-7.4% over the Bilge tokenizer. Most of that gain comes from the table, which also helps Bilge's own tokenizer, and it shrinks with longer training (4.9% at 2.5x steps). How much survives at real model scale is unknown.
 - **Root splitting does not help language models.** Re-splitting tokenizer 2's pieces at the roots found by EKİN-3 puts a boundary at the end of the root in 90.5% of suffixed words (tokenizer 2: 34.4%, Bilge: 16.8%), but the same small language model got 0.4-2.2% worse bits-per-byte. It is released separately as an optional root mode (`KokTokenizer`) for search and analysis, not for training language models. A tokenizer that merges each word into one position (half the positions of Bilge) was also tried; it never matched tokenizer 2 in quality and is not released.
@@ -44,6 +44,19 @@ Aşağıdaki sayılar CoNLL-18 yarışmasının resmî ölçüsüyle, düz metin
 |---|---:|---:|---:|---:|---:|---:|
 | Türkçe harfsiz (`cok guzel`) | 70,6 | 70,4 | **73,0** | 66,3 | 63,3 | 70,4 |
 | Her kelimede bir harf hatası | 67,0 | 66,4 | **68,9** | 54,0 | 46,5 | 51,6 |
+
+**EKİN-3h (ikinci seçenek, hızlı).** Farklı bir ağ: harfleri iki dar katmanda okur, sonra kelime öbeği başına bir konumda altı geniş katman çalıştırır (32 milyon parametre, 65 MB). Aynı kurul etiketleriyle sıfırdan eğitildi. CPU'da gerçek metinde EKİN-3a'nın yaklaşık 1,9 katı hızlı (dört çekirdek: 441'e karşı 234 kelime/sn, `--hizli` ile 670'e karşı 350).
+
+| Resmî UD testi | EKİN-3a | EKİN-3h |
+|---|---:|---:|
+| Cümle ögeleri (LAS), temiz | 70,8 | **71,2** |
+| Cümle bölme | 92,3 | **94,0** |
+| Türkçe harfsiz, LAS | 70,6 | **71,0** |
+| Harf hatalı, LAS | 67,0 | 67,0 |
+| Harf hatalı, sözlük hâli | **80,0** | 79,0 |
+| Ek bölme, v0.3 ile aynı | **%98,6** | %97,8 |
+
+Ek sınırları (kökten sonraki `ler|imiz|in` bölmeleri) EKİN-3a'dan damıtıldı (`ekin3/ek_damit.py`); bu adımda yalnız o katman eğitildi, öteki sayılar değişmedi. Kullanmak için `--model ekin3h` ya da `Ekin3.yukle("ekin3h")`.
 
 EKİN-3a ile v0.3 aynı ölçüm koşusunda karşılaştırıldı; v0.3'ün sayıları bu yüzden önceki tablodan biraz farklı (cümle bölme 91,7 yerine 91,5). Büyük boy ve rakipler v0.3 ölçümünden; büyük boy EKİN-3a'nın yanında ayrıca ölçülmedi.
 
@@ -72,6 +85,7 @@ python -m ekin3 --conllu metin.txt > cikti.conllu      # Stanza ve UDPipe ile ay
 python -m ekin3 --duzelt "kitapliktaki kitablari okuyormussun"
 python -m ekin3 --json metin.txt > cikti.json          # her kelime için bütün bilgiler
 python -m ekin3 --sunucu 8000                          # tarayıcıda http://127.0.0.1:8000, JSON için POST /coz
+python -m ekin3 --model ekin3h "..."                   # hızlı seçenek (65 MB)
 ```
 
 Model `~/.cache/ekin3` klasörüne iner (`EKIN3_ONBELLEK` ile değişir). İnternetsiz kullanım için [sürüm sayfasından](https://github.com/ef777/ekin-h/releases/tag/v0.5) indirip `--model ekin3a.safetensors` verin. Cihaz kendiliğinden seçilir (CUDA, Intel `xpu`, Apple `mps`, yoksa CPU); `--cihaz cpu` ile sabitlenir. Eski EKİN-3 v0.3 sürümünde duruyor.
@@ -307,7 +321,7 @@ EKİN-LM: `lm/veri.py` → `lm/egit.py` → `lm/iyilestir.py`, ölçüm `lm/olc.
 | `ekin3/` | EKİN-3: Python arayüzü, komut satırı, web arayüzü (`sunucu.py`), ağ, eğitim (`egit.py`, `ogretmen.py`, `kurul.py`), rakipler (`rakip.py`), son sınav (`son_olc.py`, EKİN-3a için `son_olc2.py`) |
 | `v3/` | EKİN-3'ün ön aşaması: ham cümlelerin ilk etiketlenmesi, kelime düzeyinde ölçüler |
 | `tok/` | Tokenizer: Rust kodu, Python ve Hugging Face arayüzü, dil modeli deneyi |
-| `rapor/ekin3.json`, `rapor/ekin3a.json` | EKİN-3 ve EKİN-3a son sınavlarının bütün sayıları |
+| `rapor/ekin3.json`, `rapor/ekin3a.json`, `rapor/ekin3h.json` | EKİN-3, EKİN-3a ve EKİN-3h son sınavlarının bütün sayıları |
 | `ekin2/bolucu.py`, `ekin2/model.py` | EKİN-2 bölücüsü: Python arayüzü, komut satırı, ağ |
 | `ekin2/` içindeki diğerleri | EKİN-2 eğitimi ve bütün karşılaştırmalar |
 | `ekintok2/` | Tokenizer 2 paketi: Python, Hugging Face arayüzü, akrabalık tablosu |

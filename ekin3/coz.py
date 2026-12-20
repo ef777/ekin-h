@@ -117,7 +117,7 @@ class Ekin3:
 
     @classmethod
     def yukle(cls, yol=None, cihaz="oto", kokler="paket", uslup="boun", ozel=None, buyuk=None):
-        """yol: model dosyası ya da "ekin3a" (varsayılan); adla verilince ilk kullanımda indirilir (~/.cache/ekin3).
+        """yol: model dosyası ya da "ekin3a" (varsayılan) / "ekin3h" (hızlı); adla verilince ilk kullanımda indirilir (~/.cache/ekin3).
         cihaz: oto (cuda > xpu > mps > cpu) | cpu | cuda | xpu
         kokler: "paket" = paketteki kök ve kelime listeleri (yazım düzeltme bunlarla yapılır); None = kullanma
         buyuk: buyuk.pt yolu; tür, etiket ve cümle ögelerinde BERT tabanlı ikinci görüş
@@ -126,7 +126,7 @@ class Ekin3:
         from .indir import cihaz_sec, indir
         cihaz = cihaz_sec(cihaz)
         yol = yol or "ekin3a"
-        if yol == "ekin3a":                                                # adla verilirse GitHub sürümünden indirilir
+        if yol in ("ekin3a", "ekin3h"):                                     # adla verilirse GitHub sürümünden indirilir
             yol = indir(yol + ".safetensors")
         if kokler == "paket":
             from .kokler import Kokler

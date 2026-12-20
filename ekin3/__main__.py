@@ -13,7 +13,7 @@ B = os.path.dirname(os.path.abspath(__file__))
 p = argparse.ArgumentParser(prog="ekin3", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument("metin", nargs="*", help="metin ya da dosya adı; boşsa standart girdi")
 p.add_argument("--model", default=next((y for y in ("ekin3a.safetensors", os.path.join(B, "ekin3a.safetensors")) if os.path.exists(y)), "ekin3a"),
-               help="dosya yolu ya da ekin3a; adla verilince ilk kullanımda indirilir")
+               help="dosya yolu ya da ekin3a (varsayılan) / ekin3h (yaklaşık 2 kat hızlı); adla verilince ilk kullanımda indirilir")
 p.add_argument("--cihaz", default="oto", help="oto | cpu | cuda | xpu | mps")
 p.add_argument("--sunucu", type=int, metavar="PORT", help="yerel web arayüzü ve JSON API")
 p.add_argument("--adres", default="127.0.0.1", help="sunucunun dinleyeceği adres")
