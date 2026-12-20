@@ -3,14 +3,17 @@
     from ekintok import Tokenizer
     t = Tokenizer("64k")                          # 32k | 64k | 128k (ilk seferde iner) ya da .ekt yolu
     t.kodla("Kitaplarımızı getirdiler.");  t.coz(ids);  t.parcala(metin);  t.toplu([...])
+
+    from ekintok import KokTokenizer               # kök modu (yalnız 64k): sık kelimeler kök sınırından bölünür
 """
 import ctypes
 import os
 import sys
 import urllib.request
 import numpy as np
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 SURUM = "https://github.com/ef777/ekin-h/releases/download/v0.4/"
+SURUM_KOK = "https://github.com/ef777/ekin-h/releases/download/v0.5/"      # kök modu tablosu
 BOYLAR = ("32k", "64k", "128k")
 _AD = {"win32": "ekintok.dll", "darwin": "libekintok.dylib"}.get(sys.platform, "libekintok.so")
 _BURASI = os.path.dirname(os.path.abspath(__file__))
@@ -40,13 +43,13 @@ def dosya(ad):
     boy, _, uc = ad.partition("_")
     if boy not in BOYLAR:
         return ad
-    ad = f"ekin2_{boy}" + ("_akraba.npz" if uc == "akraba" else ".ekt")
+    ad = f"ekin2_{boy}" + {"akraba": "_akraba.npz", "kok": "_kok.npz"}.get(uc, ".ekt")
     k = os.environ.get("EKINTOK_ONBELLEK") or os.path.join(os.path.expanduser("~"), ".cache", "ekintok")
     y = os.path.join(k, ad)
     if not os.path.exists(y):
         os.makedirs(k, exist_ok=True)
         g = f"{y}.{os.getpid()}.yarim"
-        urllib.request.urlretrieve(SURUM + ad, g)
+        urllib.request.urlretrieve((SURUM_KOK if uc == "kok" else SURUM) + ad, g)
         os.replace(g, y)
     return y
 
@@ -105,3 +108,6 @@ class Tokenizer:
     def parcala(s, metin):
         """gösterim için: işaretten sonraki parçalar küçük harfle görünür"""
         return [s.isaret.get(int(i)) or s.coz([i]) for i in s.kodla(metin)]
+
+
+from .kok import KokTokenizer  # noqa: E402,F401

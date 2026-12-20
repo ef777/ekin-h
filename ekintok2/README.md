@@ -74,6 +74,28 @@ Bu tablolardan çıkanlar:
 
 Bütün koşular ve deney planı: `tok/deney_plani2.md`, `tok/lm/`.
 
+## Kök modu
+
+Yalnız 64k için, ayrı bir seçenek. Sık kelimeleri, [EKİN-3](../README.md#ekin-3)'ün bulduğu kökün bittiği yerden yeniden böler:
+
+```python
+from ekintok import KokTokenizer
+t = KokTokenizer()                        # ekin2_64k.ekt + 0,3 MB kök tablosu (ilk seferde iner)
+t.parcala("Kitaplarımızı evlerinden getirdiler.")
+# ['Kitap', 'larımızı', ' ev', 'lerinden', ' getir', 'diler', '.']      tokenizer 2: ' evlerinden', ' getirdiler'
+```
+
+| UD test, 17.071 ekli kelime | Kökün bittiği yerde sınır |
+|---|---:|
+| Bilge-9B | %16,8 |
+| Tokenizer 2 (64k) | %34,4 |
+| **Kök modu** | **%90,5** |
+
+- **Dil modeli eğitmek için önerilmez.** Aynı küçük dil modelinde bit/bayt %0,4-2,2 kötüleşti (web, Vikipedi, haber, bozuk yazı). Model kök ile eki zaten kendi ayırıyor; daha çok parça görmek ona bir şey katmıyor.
+- **Daha çok parça kullanır:** tokenizer 2'ye göre web metninde %27, Vikipedi'de %23, haberde %25, bozuk yazıda %8 fazla.
+- **Ne işe yarar:** kök arama, sözlük, terim çıkarma, kelime sayımı; kökü parçanın kendisinden okumak gereken her iş.
+- Kayıpsızdır, sözlük aynıdır (aynı 64 bin kimlik). Tablo en sık 300 bin kelime türünden 35 bininin yeni bölmesini taşır; ötekilere dokunmaz. Model çalıştırmaz, tablodan okur.
+
 ## Hız
 
 Aynı makinede, kart boştayken, web metni: tek çekirdekte 16-21 MB/sn, bütün çekirdeklerde 180-250 MB/sn. Bilge'nin tokenizer'ı (Hugging Face `tokenizers`) aynı ölçümde tek çekirdekte 1,2, bütün çekirdeklerde 12,6 MB/sn. Önceki EKİN tokenizer'ı (64 bin) bu sürümden biraz hızlı: 25 ve 300 MB/sn.
