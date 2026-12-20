@@ -16,7 +16,9 @@ from .olc import dev_ozet
 from .veri import BURASI, birlestir, boz, egitim_bloklari, hedefler, ornek_yap, siniflari_kur
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--on", required=True)
+ap.add_argument("--on", default="", help="başlangıç ağırlığı; boşsa sıfırdan")
+ap.add_argument("--mimari", default="384,8,0,0,0,0", help="d,n,dw,nw,nb,dk  (kum saati, deneysel: 256,2,512,6,1,384)")
+ap.add_argument("--sicak", type=int, default=300)
 ap.add_argument("--ad", default="ekin3")
 ap.add_argument("--tur", type=int, default=8)
 ap.add_argument("--kat", type=int, default=3)
@@ -25,6 +27,7 @@ ap.add_argument("--lr", type=float, default=3e-4)
 ap.add_argument("--birak", type=float, default=.1)
 ap.add_argument("--temiz", type=float, default=.45)
 ap.add_argument("--sozde", type=int, default=0, help="öğretmenin etiketlediği ogr_<n>.pkl parçalarının sayısı; her turda bir parça")
+ap.add_argument("--sozde_ad", default="ogr", help="sözde etiket dosyalarının öneki: ogr (BERTurk öğretmeni), ogrc (Cosmos)")
 ap.add_argument("--sozde_oran", type=float, default=1.5, help="her turda insan etiketli cümle sayısının bu kadarı sözde etiketli cümle")
 ap.add_argument("--derlem", default="", help="yalnız bu derlemler (virgüllü); üslup bilgisi hiç gizlenmez")
 ap.add_argument("--komsu", type=float, default=.25, help="cümleler bu olasılıkla komşularıyla birleştirilir; --derlem ile birlikte komşular derlemdeki gerçek sıradadır")
@@ -73,8 +76,10 @@ def agirlik_tasi(m, yol):
     return eski
 
 
-m = Ag(384, 8, a.kat, siniflar, baglar, a.birak)
-agirlik_tasi(m, a.on)
+d_, n_, dw_, nw_, nb_, dk_ = map(int, a.mimari.split(","))
+m = Ag(d_, n_, a.kat, siniflar, baglar, a.birak, dw_, nw_, nb_, dk_)
+if a.on:
+    agirlik_tasi(m, a.on)
 m.to("xpu")
 print(round(sum(p.numel() for p in m.parameters()) / 1e6, 2), "M parametre", flush=True)
 
@@ -98,7 +103,7 @@ def tur_verisi(tur):
     q = np.random.default_rng((a.tohum, tur))
     D = list(C)
     if a.sozde:
-        with open(os.path.join(BURASI, f"ogr_{tur % a.sozde}.pkl"), "rb") as f:
+        with open(os.path.join(BURASI, f"{a.sozde_ad}_{tur % a.sozde}.pkl"), "rb") as f:
             S = pickle.load(f)
         D += [S[i] for i in q.choice(len(S), min(len(S), int(a.sozde_oran * len(C))), replace=False)]
     if not a.derlem:
@@ -181,7 +186,7 @@ for tur in range(bas_tur, a.tur):
     for p in besle(P, tur):
         p = {k: torch.from_numpy(v).to("xpu") for k, v in p.items()}
         for g in opt.param_groups:
-            g["lr"] = a.lr * min((adim + 1) / 300, 1) * max(.02, 1 - adim / toplam)
+            g["lr"] = a.lr * min((adim + 1) / a.sicak, 1) * max(.02, 1 - adim / toplam)
         with torch.autocast("xpu", dtype=torch.bfloat16):
             k = kayiplar(p)
         sum(k.values()).backward()
@@ -189,6 +194,8 @@ for tur in range(bas_tur, a.tur):
         opt.step()
         opt.zero_grad(set_to_none=True)
         adim += 1
+        if adim % 250 == 0 and os.environ.get("EKIN_BOSALT"):          # kapalı: kum saati modelinde A770 sürücüsünü çökertiyor (UR_RESULT_ERROR_UNKNOWN)
+            torch.xpu.empty_cache()
         if adim % 4 == 0:
             with torch.no_grad():
                 for n, v in m.state_dict().items():

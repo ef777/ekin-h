@@ -2,7 +2,7 @@
 
 Türkçe için açık kaynak dil araçları ve bir dil modeli.
 
-- **EKİN-3**: düz metni alır; kelimeleri, cümleleri, kökü, ekleri, sözlük hâlini, sözcük türünü, ek etiketlerini ve cümle ögelerini verir, yazımı düzeltir.
+- **EKİN-3a**: düz metni alır; kelimeleri, cümleleri, kökü, ekleri, sözlük hâlini, sözcük türünü, ek etiketlerini ve cümle ögelerini verir, yazımı düzeltir. v0.5'te EKİN-3'ün yerini aldı; model ilk kullanımda kendiliğinden iner.
 - **EKİN tokenizer 2**: dil modelleri için 32, 64 ve 128 binlik tokenizer, her boyla bir akrabalık tablosu. `pip install "git+https://github.com/ef777/ekin-h#subdirectory=ekintok2"`
 - **EKİN-LM 150M**: Türkçe için sıfırdan eğitilmiş, sohbet edebilen 148 milyon parametreli dil modeli.
 
@@ -19,9 +19,10 @@ $ python -m ekin3 "Kitaplarımızı evlerinden getirdiler."
 
 EKİN is a set of open Turkish language tools, built and trained by one person on a home GPU (Intel Arc A770) and a rented Colab A100.
 
-- **EKİN-3** (25M parameters, optional 110M large head) reads raw text character by character and returns sentences, words, roots, suffixes, lemmas, part-of-speech, morphological features and dependency relations, and fixes spelling. On the UD Turkish test sets (BOUN, Kenet, IMST; official CoNLL-18 scoring from raw text) the large version reaches 73.2 LAS against 72.4 for Stanza with BERT, 69.3 for UDPipe 2 and 67.3 for Stanza. On text without Turkish letters or with a typo in every word, its lead over the best competitor grows to 2.6 and 14.9 points. Sentence splitting is weaker than the competitors.
+- **EKİN-3** (25M parameters, optional 110M large head) reads raw text character by character and returns sentences, words, roots, suffixes, lemmas, part-of-speech, morphological features and dependency relations, and fixes spelling. On the UD Turkish test sets (BOUN, Kenet, IMST; official CoNLL-18 scoring from raw text) the large version reaches 73.2 LAS against 72.4 for Stanza with BERT, 69.3 for UDPipe 2 and 67.3 for Stanza. On text without Turkish letters or with a typo in every word, its lead over the best competitor grows to 2.6 and 14.9 points. Sentence splitting is weaker than the competitors. Version 0.5 adds **EKİN-3a**, the same small network retrained on labels from an ensemble of three teachers (BERTurk, ELECTRA, Cosmos BERT large). The gains are small: 70.8 LAS against 70.6, sentence splitting 92.3 against 91.5, 67.0 against 66.4 LAS with a typo in every word. It now downloads itself on first use and has JSON output and a local web interface.
 - **EKİN tokenizer 2** comes in 32k, 64k and 128k sizes. It splits words at the root boundary when it has to split, picks the vocabulary that writes text with the fewest pieces, keeps frequent phrases and years as single pieces, and uses capital-letter markers. It is lossless and 15-20 times faster than the Bilge-9B tokenizer on the same machine. Against Bilge-9B (144k), the 64k size uses 5-11% fewer tokens and the 128k size 13-19% fewer.
 - **Kinship table.** Each tokenizer size ships with a table that tells a model, during training only, which pieces share a root, a suffix, a casing or character trigrams. After training it is folded into the ordinary embedding matrix. In a small controlled experiment (10.6M-parameter body, 3 seeds) the 64k tokenizer with its table improved bits-per-byte by 3.5-7.4% over the Bilge tokenizer. Most of that gain comes from the table, which also helps Bilge's own tokenizer, and it shrinks with longer training (4.9% at 2.5x steps). How much survives at real model scale is unknown.
+- **Root splitting does not help language models.** Re-splitting tokenizer 2's pieces at the roots found by EKİN-3 puts a boundary at the end of the root in 90.5% of suffixed words (tokenizer 2: 34.4%, Bilge: 16.8%), but the same small language model got 0.4-2.2% worse bits-per-byte. A tokenizer that merges each word into one position (half the positions of Bilge) was also tried; it never matched tokenizer 2 in quality and is not released.
 - **EKİN-LM 150M** is a plain Transformer trained from scratch in 4 hours on one A100 (1.94B tokens), then tuned for chat. It writes fluent Turkish but invents facts and fails at arithmetic. On the previous model's validation text it scores 0.963 bits per byte against 1.124 for our earlier 205M model EKİN-H, which it replaces.
 
 Everything is MIT licensed. EKİN-3 was trained partly on UD Turkish-IMST (CC BY-NC-SA); check this before commercial use of EKİN-3 and of the tables derived from its output. Full report (Turkish): [rapor/EKIN_raporu.pdf](rapor/EKIN_raporu.pdf).
@@ -32,50 +33,58 @@ Cümleyi harf harf okuyan 25 milyon parametreli bir ağ. İsteyen, yanına BERTu
 
 Aşağıdaki sayılar CoNLL-18 yarışmasının resmî ölçüsüyle, düz metinden başlayarak alındı. Test cümleleri (BOUN, Kenet, IMST) eğitimde ve ayar yaparken kullanılmadı. Her rakip, o derlemin kendi modeliyle çalıştırıldı.
 
-| Temiz metin | EKİN-3 | EKİN-3 büyük | UDPipe 2 | Stanza | Stanza, BERT'li |
-|---|---:|---:|---:|---:|---:|
-| Cümle ögeleri (LAS) | 70,5 | **73,2** | 69,3 | 67,3 | 72,4 |
-| Sözlük hâli | **93,4** | **93,4** | **93,4** | 93,1 | 93,3 |
-| Sözcük türü | 91,3 | 91,8 | 87,4 | 91,7 | **91,9** |
-| Cümle bölme | 91,7 | 91,7 | 94,6 | **95,6** | **95,6** |
+| Temiz metin | EKİN-3a | EKİN-3 (v0.3) | EKİN-3 büyük | UDPipe 2 | Stanza | Stanza, BERT'li |
+|---|---:|---:|---:|---:|---:|---:|
+| Cümle ögeleri (LAS) | 70,8 | 70,6 | **73,2** | 69,3 | 67,3 | 72,4 |
+| Sözlük hâli | 93,4 | **93,5** | 93,4 | 93,4 | 93,1 | 93,3 |
+| Sözcük türü | 91,4 | 91,3 | 91,8 | 87,4 | 91,7 | **91,9** |
+| Cümle bölme | 92,3 | 91,5 | 91,7 | 94,6 | **95,6** | **95,6** |
 
-| Bozuk yazım, cümle ögeleri (LAS) | EKİN-3 | EKİN-3 büyük | UDPipe 2 | Stanza | Stanza, BERT'li |
-|---|---:|---:|---:|---:|---:|
-| Türkçe harfsiz (`cok guzel`) | 70,4 | **73,0** | 66,3 | 63,3 | 70,4 |
-| Her kelimede bir harf hatası | 66,4 | **68,9** | 54,0 | 46,5 | 51,6 |
+| Bozuk yazım, cümle ögeleri (LAS) | EKİN-3a | EKİN-3 (v0.3) | EKİN-3 büyük | UDPipe 2 | Stanza | Stanza, BERT'li |
+|---|---:|---:|---:|---:|---:|---:|
+| Türkçe harfsiz (`cok guzel`) | 70,6 | 70,4 | **73,0** | 66,3 | 63,3 | 70,4 |
+| Her kelimede bir harf hatası | 67,0 | 66,4 | **68,9** | 54,0 | 46,5 | 51,6 |
 
+EKİN-3a ile v0.3 aynı ölçüm koşusunda karşılaştırıldı; v0.3'ün sayıları bu yüzden önceki tablodan biraz farklı (cümle bölme 91,7 yerine 91,5). Büyük boy ve rakipler v0.3 ölçümünden; büyük boy EKİN-3a'nın yanında ayrıca ölçülmedi.
+
+- **EKİN-3a, v0.3'ten biraz iyi, çok değil.** Cümle ögelerinde +0,2, cümle bölmede +0,9, harf hatalı metinde +0,6 puan. Sözlük hâlinde ve kök ayırmada aynı yerde.
 - **Cümle ögelerinde büyük boy önde.** Stanza'nın BERT'li paketine karşı +0,76 puan (%95 aralık 0,34 ile 1,16). Küçük boy ondan 1,9 puan geride, UDPipe ve normal Stanza'dan önde.
 - **Sözlük hâlinde fark yok.** Temiz metinde dört araç da aynı yerde.
 - **Cümle bölmede gerideyiz.** Özellikle noktalama kullanılmayan yerlerde cümle sonunu kaçırıyor.
 - **Kök ayırmada EKİN-2'den biraz iyi:** testte %92,4 (EKİN-2 %91,5), dış testte %88,3 (EKİN-2 %87,8).
 - **Bozuk yazımdaki fark, yazım düzeltmenin içeride olmasından geliyor.** Rakiplere önce ayrı bir yazım düzelticisi uygulanırsa harf hatalı metnin sözlük hâlinde UDPipe 3,2, Stanza 2,8 puan öne geçiyor. Bozuk yazım testleri yapay; EKİN-3 eğitimde aynı tür hataları gördü.
-- **Hız (CPU, 6 çekirdek):** saniyede yaklaşık 270 sözcük, `--hizli` ile 390. Yukarıdaki puanlar normal kipin; hızlı kipin doğruluğu geliştirme metninde aynı çıktı. Stanza 670, BERT'li Stanza 130.
+- **Hız (CPU, 6 çekirdek):** saniyede yaklaşık 270 sözcük, `--hizli` ile 390 (v0.3 ölçümü). v0.5'te CPU'da hazır dikkat işlemine geçildi, aynı doğrulukla yaklaşık %15 daha hızlı. Yukarıdaki puanlar normal kipin; hızlı kipin doğruluğu geliştirme metninde aynı çıktı. Stanza 670, BERT'li Stanza 130.
 - **Özel adlar deneysel.** Vikipedi cümlelerinde F1 85,8 (WikiANN), ama gündelik metinde yanılıyor; kişiyi yer sanabiliyor.
 
 UDPipe'ın Kenet modeli farklı bir tür etiketi geleneği kullandığı için sözcük türü puanı düşük görünüyor; bu satır onun aleyhine okunmamalı.
 
 **Nasıl eğitildi?** Harf gövdesi EKİN-2'den geldi. Üstüne yedi UD derleminin insan etiketleri ve 500 bin ham cümle eklendi. Ham cümleleri, yalnız UD eğitim cümleleriyle ince ayar yapılmış bir BERTurk ([dbmdz](https://huggingface.co/dbmdz/bert-base-turkish-128k-cased), MIT) etiketledi. Küçük boy çalışırken BERT'e ihtiyaç duymaz, ama doğruluğunun bir kısmını ondan öğrendi.
 
+**EKİN-3a.** Aynı ağ, aynı 500 bin ham cümle; bu kez cümleleri üç öğretmenin olasılıklarının ortalaması etiketledi: BERTurk, [ELECTRA](https://huggingface.co/dbmdz/electra-base-turkish-mc4-cased-discriminator) (MIT) ve [Cosmos BERT large](https://huggingface.co/ytu-ce-cosmos/turkish-large-bert-cased) (MIT). Kurulun geliştirme metnindeki LAS'ı 79,9, BERTurk'ün tek başına 79,1. EKİN-3 bu etiketlerle 8 tur daha eğitildi (`ekin3/kurul.py`, `ekin3/egit.py --sozde_ad`).
+
 ### Kullanmak
 
 ```bash
 git clone https://github.com/ef777/ekin-h && cd ekin-h
 pip install torch numpy safetensors
-curl -LO https://github.com/ef777/ekin-h/releases/download/v0.3/ekin3.safetensors
-python -m ekin3 "Kitabını evde unutmuş."
+python -m ekin3 "Kitabını evde unutmuş."               # ilk çalışmada ekin3a.safetensors (50 MB) iner
 python -m ekin3 --conllu metin.txt > cikti.conllu      # Stanza ve UDPipe ile aynı biçim
 python -m ekin3 --duzelt "kitapliktaki kitablari okuyormussun"
+python -m ekin3 --json metin.txt > cikti.json          # her kelime için bütün bilgiler
+python -m ekin3 --sunucu 8000                          # tarayıcıda http://127.0.0.1:8000, JSON için POST /coz
 ```
+
+Model `~/.cache/ekin3` klasörüne iner (`EKIN3_ONBELLEK` ile değişir). İnternetsiz kullanım için [sürüm sayfasından](https://github.com/ef777/ekin-h/releases/tag/v0.5) indirip `--model ekin3a.safetensors` verin. Cihaz kendiliğinden seçilir (CUDA, Intel `xpu`, Apple `mps`, yoksa CPU); `--cihaz cpu` ile sabitlenir. Eski EKİN-3 v0.3 sürümünde duruyor.
 
 ```python
 from ekin3 import Ekin3
-e = Ekin3.yukle("ekin3.safetensors")
+e = Ekin3.yukle()                                      # ya da Ekin3.yukle("ekin3a.safetensors")
 for cumle in e("Kitabını evde unutmuş.", hizli=True):
     for k in cumle:
         print(k.form, k.parcalar, k.lemma, k.tur, k.etiket, k.bas_no, k.bag)
 ```
 
-Büyük boy için `ekin3_buyuk.pt`, özel adlar için `ekin3_ozel.pt` aynı klasöre indirilir; ilki `--buyuk` ile açılır ve `pip install tokenizers` ister.
+Büyük boy için `ekin3_buyuk.pt`, özel adlar için `ekin3_ozel.pt` [v0.3 sürümünden](https://github.com/ef777/ekin-h/releases/tag/v0.3) aynı klasöre indirilir; ilki `--buyuk` ile açılır ve `pip install tokenizers` ister.
 
 ## EKİN tokenizer 2
 
@@ -90,6 +99,20 @@ Ayrıntısı ve kullanımı: [ekintok2/README.md](ekintok2/README.md). Kısaca, 
 | Aynı, 2,5 kat uzun eğitim (1 koşu) | −%4,9 | −%4,2 | −%2,5 | −%6,1 |
 
 Dil modelindeki kazancın çoğu akrabalık tablosundan geliyor ve eğitim uzadıkça küçülüyor. Tablo her tokenizer'a takılabilir. Deney planı koşulardan önce yazıldı: [tok/deney_plani2.md](tok/deney_plani2.md).
+
+### Kökten bölmek dil modelini iyileştirmiyor
+
+Tokenizer 2'nin parçalarını bir de EKİN-3'ün bulduğu kök sınırından böldük. Ekli kelimelerde kökün bittiği yerde sınır olan kelimelerin oranı (UD test, 17.071 ekli kelime):
+
+| | Kök sonunda sınır |
+|---|---:|
+| Bilge-9B | %16,8 |
+| Tokenizer 2 | %34,4 |
+| Tokenizer 2 + EKİN-3 kökleri | **%90,5** |
+
+Kök ayrımı Bilge'nin 5 katı. Ama aynı küçük dil modeli (10,6 milyon parametrelik gövde, 1 koşu) bu bölmeyle **daha kötü** oldu: web +%2,2, Vikipedi +%2,1, haber +%1,3, bozuk yazı +%0,4 bit/bayt. EKİN-2 döneminin daha küçük sözlüklü denemesinde doğru kök %0,7 kazandırmıştı; daha iyi bir tokenizer'ın üstüne kök bölmesi eklemek kazandırmıyor. Kök sınırının değeri dil modelinde değil, çözümlemede, aramada ve sözlük işlerinde. Bu yüzden bu sürüm yayınlanmadı; tokenizer 2 olduğu gibi duruyor.
+
+Her kelimeyi tek konuma toplayan, Bilge'ye göre konum sayısını yarıya indiren bir tokenizer (tokenizer 3) de denendi. Altı farklı ayarda ve iki model boyunda tokenizer 2'nin %0,5-3,7 gerisinde kaldı; yayınlanmadı, başka bir yapıyla denenecek.
 
 ## EKİN-LM 150M
 
@@ -281,10 +304,10 @@ EKİN-LM: `lm/veri.py` → `lm/egit.py` → `lm/iyilestir.py`, ölçüm `lm/olc.
 
 | | |
 |---|---|
-| `ekin3/` | EKİN-3: Python arayüzü, komut satırı, ağ, eğitim (`egit.py`, `ogretmen.py`), rakipler (`rakip.py`), son sınav (`son_olc.py`) |
+| `ekin3/` | EKİN-3: Python arayüzü, komut satırı, web arayüzü (`sunucu.py`), ağ, eğitim (`egit.py`, `ogretmen.py`, `kurul.py`), rakipler (`rakip.py`), son sınav (`son_olc.py`, EKİN-3a için `son_olc2.py`) |
 | `v3/` | EKİN-3'ün ön aşaması: ham cümlelerin ilk etiketlenmesi, kelime düzeyinde ölçüler |
 | `tok/` | Tokenizer: Rust kodu, Python ve Hugging Face arayüzü, dil modeli deneyi |
-| `rapor/ekin3.json` | EKİN-3 son sınavının bütün sayıları |
+| `rapor/ekin3.json`, `rapor/ekin3a.json` | EKİN-3 ve EKİN-3a son sınavlarının bütün sayıları |
 | `ekin2/bolucu.py`, `ekin2/model.py` | EKİN-2 bölücüsü: Python arayüzü, komut satırı, ağ |
 | `ekin2/` içindeki diğerleri | EKİN-2 eğitimi ve bütün karşılaştırmalar |
 | `ekintok2/` | Tokenizer 2 paketi: Python, Hugging Face arayüzü, akrabalık tablosu |

@@ -21,6 +21,21 @@ PENCERE, PAY = 448, 64
 def agac(P):
     """P: [n, n + 1] baş puanları (log olasılık; 0. sütun = kök) -> geçerli ağaç: tek kök, çevrimsiz (Chu-Liu/Edmonds)"""
     n = len(P)
+    b = P.argmax(1)                                                   # açgözlü seçim geçerli ağaçsa en iyisi odur
+    if (b == 0).sum() == 1:
+        gor = np.zeros(n + 1, np.int8)
+        gor[0] = 2
+        for i in range(1, n + 1):
+            yol, j = [], i
+            while gor[j] == 0:
+                gor[j] = 1
+                yol.append(j)
+                j = b[j - 1]
+            if gor[j] == 1:
+                break
+            gor[yol] = 2
+        else:
+            return b
     S = np.full((n + 1, n + 1), -np.inf)                              # S[baş, alt]
     S[:, 1:] = P.T
     np.fill_diagonal(S, -np.inf)
@@ -101,9 +116,22 @@ class Ekin3:
         s.kesim = np.cumsum([0] + ag.boyut)
 
     @classmethod
-    def yukle(cls, yol, cihaz="cpu", kokler=None, uslup="boun", ozel=None, buyuk=None):
-        """buyuk: buyuk.pt yolu; tür, etiket ve cümle ögelerinde BERTurk tabanlı ikinci görüş (110 M parametre daha)
+    def yukle(cls, yol=None, cihaz="oto", kokler="paket", uslup="boun", ozel=None, buyuk=None):
+        """yol: model dosyası ya da "ekin3a" (varsayılan); adla verilince ilk kullanımda indirilir (~/.cache/ekin3).
+        cihaz: oto (cuda > xpu > mps > cpu) | cpu | cuda | xpu
+        kokler: "paket" = paketteki kök ve kelime listeleri (yazım düzeltme bunlarla yapılır); None = kullanma
+        buyuk: buyuk.pt yolu; tür, etiket ve cümle ögelerinde BERT tabanlı ikinci görüş
         ozel: ozel.pt yolu; verilirse kişi, yer, kurum adları da bulunur"""
+        import os
+        from .indir import cihaz_sec, indir
+        cihaz = cihaz_sec(cihaz)
+        yol = yol or "ekin3a"
+        if yol == "ekin3a":                                                # adla verilirse GitHub sürümünden indirilir
+            yol = indir(yol + ".safetensors")
+        if kokler == "paket":
+            from .kokler import Kokler
+            burasi = os.path.dirname(os.path.abspath(__file__))
+            kokler = Kokler(burasi) if os.path.exists(os.path.join(burasi, "kokler.tsv")) else None
         ag = yukle(yol, cihaz)
         if ozel:
             from .ozel import ozel_yukle
@@ -309,6 +337,15 @@ class Ekin3:
                     Y.append("\t".join([str(no[j]), t.form, t.lemma, t.tur, "_", t.etiket, str(bas), t.bag, "_", ara]))
             Y.append("")
         return "\n".join(Y) + "\n"
+
+    def sozluk(s, metin, **k):
+        """JSON'a hazır çıktı: cümle başına kelime sözlükleri"""
+        R = []
+        for c in s(metin, **k):
+            R.append([{"form": t.form, "bas": t.bas, "son": t.son, "parcalar": t.parcalar, "lemma": t.lemma, "tur": t.tur, "etiket": t.etiket,
+                       "bas_no": t.bas_no, "bag": t.bag, "duzgun": t.form if t.duzgun == t.form else s._bicim(t.form, t.duzgun), "ad": t.ad,
+                       "ikinci": t.ikinci._asdict() if t.ikinci else None} for t in c])
+        return R
 
     def duzelt(s, metin, **k):
         """Yazım düzeltme; büyük harf ve noktalama korunur"""

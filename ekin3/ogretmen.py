@@ -14,7 +14,8 @@ from .ag import DERLEM
 from .buyuk import Ogretmen
 sys.path.append(os.path.join(ANA, "tok", "hf_lib"))
 from tokenizers import BertWordPieceTokenizer  # noqa: E402
-YER, YOL = os.path.join(ANA, "ogretmen", "bert"), os.path.join(ANA, "ogretmen", "ogretmen.pt")
+OGR = os.environ.get("EKIN_OGR", "bert")                            # ogretmen/<klasör>: bert | cosmos_large | electra
+YER, YOL = os.path.join(ANA, "ogretmen", OGR), os.path.join(ANA, "ogretmen", "ogretmen.pt" if OGR == "bert" else f"ogretmen_{OGR}.pt")
 torch.xpu.set_per_process_memory_fraction(.75)
 TOK = BertWordPieceTokenizer(os.path.join(YER, "vocab.txt"), lowercase=False, strip_accents=False, clean_text=True)
 CLS, SEP = TOK.token_to_id("[CLS]"), TOK.token_to_id("[SEP]")
@@ -125,18 +126,19 @@ def kur():
     return [ornek_yap(*x, no, bno) for x in H], siniflar, baglar, no, bno
 
 
-INCE = os.path.join(ANA, "ogretmen", "buyuk.pt")
+COK = int(os.environ.get("EKIN_COK", 3600))
+INCE = os.path.join(ANA, "ogretmen", "buyuk.pt" if OGR == "bert" else f"buyuk_{OGR}.pt")
 KIYAS = ("boun", "kenet", "imst")
 
 
 def yukle(yol, cihaz="xpu"):
     c = torch.load(yol, map_location="cpu", weights_only=False)
-    m = Ogretmen(c["siniflar"], c["baglar"])
+    m = Ogretmen(c["siniflar"], c["baglar"], ayar=c.get("ayar"))
     m.load_state_dict({k: v.float() for k, v in c["m"].items()})
     return m.to(cihaz).eval()
 
 
-def egit(TUR=6, LR=5e-5, LRK=1e-3, ince=False):
+def egit(TUR=int(os.environ.get("EKIN_TUR", 6)), LR=float(os.environ.get("EKIN_LR", 5e-5)), LRK=1e-3, ince=False):
     from .veri import UD, bloklar
     C, siniflar, baglar, no, bno = kur()
     DEV = [ornek_yap(d, m, T, no, bno) for d in ("boun", "kenet", "imst") for m, T in list(bloklar(os.path.join(UD, d + "-dev.conllu")))[:500]]
@@ -150,10 +152,10 @@ def egit(TUR=6, LR=5e-5, LRK=1e-3, ince=False):
     govde = list(m.bert.parameters())
     oteki = [p for p in m.parameters() if id(p) not in {id(q) for q in govde}]
     opt = torch.optim.AdamW([{"params": govde, "lr0": LR, "weight_decay": .01}, {"params": oteki, "lr0": LRK, "weight_decay": .01}], lr=LR, betas=(.9, .99))
-    adim, toplam, t0 = 0, len(yiginla(P, 3600)) * TUR, time.time()
+    adim, toplam, t0 = 0, len(yiginla(P, COK)) * TUR, time.time()
     print(len(C), "cümle", toplam, "adım", flush=True)
     for tur in range(TUR):
-        Y = yiginla(P, 3600, r)
+        Y = yiginla(P, COK, r)
         r.shuffle(Y)
         m.train()
         for I in Y:
@@ -177,13 +179,13 @@ def egit(TUR=6, LR=5e-5, LRK=1e-3, ince=False):
                     sys.exit("!! NaN")
         m.eval()
         olc(m, DEV, f"tur {tur}")
-        torch.save({"m": {k: v.half().cpu() for k, v in m.state_dict().items()}, "siniflar": siniflar, "baglar": baglar}, INCE if ince else YOL)
+        torch.save({"m": {k: v.half().cpu() for k, v in m.state_dict().items()}, "siniflar": siniflar, "baglar": baglar, "ayar": m.ayar}, INCE if ince else YOL)
 
 
-def etiketle(PARCA=8):
+def etiketle(PARCA=8, CIKTI=os.environ.get("EKIN_CIKTI", "ogr")):
     import gc
     c = torch.load(YOL, map_location="cpu", weights_only=False)
-    m = Ogretmen(c["siniflar"], c["baglar"])
+    m = Ogretmen(c["siniflar"], c["baglar"], ayar=c.get("ayar"))
     m.load_state_dict({k: v.float() for k, v in c["m"].items()})
     m.to("xpu").eval()
     no = {k: {v: i for i, v in enumerate(x)} for k, x in c["siniflar"].items()}
@@ -198,7 +200,7 @@ def etiketle(PARCA=8):
                 x.sinif[1, -1] = -100
                 if x.sinif[0, -1] <= 0:
                     x.sinif[1] = -100
-        pickle.dump(Y, open(os.path.join(BURASI, f"ogr_{q}.pkl"), "wb"), protocol=5)
+        pickle.dump(Y, open(os.path.join(BURASI, f"{CIKTI}_{q}.pkl"), "wb"), protocol=5)
         print(q, len(Y), round(time.time() - t), "sn", flush=True)
         del C, R, Y
         gc.collect()

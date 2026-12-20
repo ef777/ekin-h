@@ -34,9 +34,9 @@ class Norm(nn.Module):
 class Blok(nn.Module):
     """Yerel evrişim + çift yönlü dikkat + SwiGLU"""
 
-    def __init__(s, d, h, birak=0.0):
+    def __init__(s, d, h, birak=0.0, dikkat=True):
         super().__init__()
-        s.h, m = h, int(d * 8 / 3) // 16 * 16
+        s.h, m, s.dikkat = h, int(d * 8 / 3) // 16 * 16, dikkat
         s.n1, s.n2, s.n3 = Norm(d), Norm(d), Norm(d)
         s.qkv, s.o = nn.Linear(d, 3 * d, bias=False), nn.Linear(d, d, bias=False)
         s.qn, s.kn = Norm(d // h), Norm(d // h)
@@ -49,12 +49,20 @@ class Blok(nn.Module):
     def forward(s, x, donme, bos):
         B, L, d = x.shape
         x = x + s.ko(F.silu(s.kv(s.n3(x).transpose(1, 2)).transpose(1, 2)))
+        if not s.dikkat:                                              # yalnız yerel evrişim + SwiGLU (kum saatinin harf katmanları)
+            y = s.n2(x)
+            return x + s.birak(s.w2(F.silu(s.w1(y)) * s.w3(y)))
         q, k, v = s.qkv(s.n1(x)).view(B, L, 3, s.h, d // s.h).permute(2, 0, 3, 1, 4)
         c, sn = donme
 
         def don(t):
             a, b = t.float().chunk(2, -1)
             return torch.cat([a * c - b * sn, a * sn + b * c], -1).to(x.dtype)
+        if not torch.is_grad_enabled() and x.device.type == "cpu":    # çıkarım: hazır SDPA (CPU'da hızlı, sonuç aynı)
+            o = F.scaled_dot_product_attention(don(s.qn(q)), don(s.kn(k)), v, attn_mask=~bos)
+            x = x + s.o(o.transpose(1, 2).reshape(B, L, d))
+            y = s.n2(x)
+            return x + s.w2(F.silu(s.w1(y)) * s.w3(y))
         # Hazır SDPA yerine elle: Intel A770'te SDPA'nın geri yönü NaN üretiyor.
         a = (don(s.qn(q)) @ don(s.kn(k)).transpose(-1, -2)).float() * (d // s.h) ** -0.5
         a = a.masked_fill(bos, -1e4).softmax(-1).to(v.dtype)
@@ -63,29 +71,45 @@ class Blok(nn.Module):
         return x + s.birak(s.w2(F.silu(s.w1(y)) * s.w3(y)))
 
 
+NOKTALAMA = set(".,;:!?'\"-()/%&*+=@#_[]’‘“”…–—")
+
+
 class Ag(nn.Module):
-    def __init__(s, d, n, kat, siniflar, baglar, birak=0.0):
-        """siniflar: {"tur": [...], "Case": [...], ..., "ikinci": [...]}; baglar: bağ türleri"""
+    def __init__(s, d, n, kat, siniflar, baglar, birak=0.0, dw=0, nw=0, nb=0, dk=0, yerel=0):
+        """siniflar: {"tur": [...], "Case": [...], ..., "ikinci": [...]}; baglar: bağ türleri
+        Kum saati (nw > 0): n dar harf katmanı -> boşluk ve noktalamayla ayrılan öbeklerde nw geniş (dw) katman -> nb harf katmanı.
+        dk: kelime katmanlarının genişliği (0 = d)"""
         super().__init__()
-        s.d, s.siniflar, s.baglar = d, siniflar, baglar
-        s.ayar = {"d": d, "n": n, "kat": kat}
+        dk = dk or d
+        s.d, s.dk, s.siniflar, s.baglar = d, dk, siniflar, baglar
+        s.ayar = {"d": d, "n": n, "kat": kat} | ({"dw": dw, "nw": nw, "nb": nb} if nw else {}) | ({"dk": dk} if dk != d else {}) | ({"yerel": yerel} if yerel else {})
         s.gom, s.derlem = nn.Embedding(V, d), nn.Embedding(len(DERLEM), d)
-        s.blok = nn.ModuleList([Blok(d, d // 64, birak) for _ in range(n)])
+        s.blok = nn.ModuleList([Blok(d, d // 64, birak, not yerel) for _ in range(n)])
+        s.nw = nw
+        if nw:
+            s.yukari, s.asagi = nn.Linear(2 * d, dw, bias=False), nn.Linear(dw, d, bias=False)
+            nn.init.zeros_(s.asagi.weight)
+            s.orta = nn.ModuleList([Blok(dw, dw // 64, birak) for _ in range(nw)])
+            s.orta_son = Norm(dw)
+            s.blok2 = nn.ModuleList([Blok(d, d // 64, birak, not yerel) for _ in range(nb)])
+            ayir = torch.zeros(V, dtype=torch.bool)
+            ayir[[SOZLUK[h] for h in NOKTALAMA if h in SOZLUK]] = True
+            s.register_buffer("noktalama", ayir, persistent=False)
         s.son = Norm(d)
         s.kok = nn.Sequential(nn.Linear(2 * d, d), nn.SiLU(), nn.Linear(d, 1))
         s.ek = nn.Sequential(nn.Linear(2 * d, d), nn.SiLU(), nn.Linear(d, 1))
         s.bolme = nn.Linear(d, 2)                                    # kelime başı, cümle sonu
         s.lemma, s.ekle = nn.Linear(d, V), nn.Linear(d, V)           # harfin lemmadaki karşılığı, arkasına girecek harf
         s.yaz, s.yaz_ekle = nn.Linear(d, V), nn.Linear(d, V)         # aynısı, kelimenin doğru yazılışı için
-        s.kelime = nn.Sequential(nn.Linear(3 * d, 2 * d), nn.SiLU(), nn.Dropout(birak))
-        s.giris, s.cikis = nn.Linear(2 * d, d, bias=False), nn.Linear(d, 2 * d, bias=False)
-        s.cumle = nn.ModuleList([Blok(d, d // 64, birak) for _ in range(kat)])
+        s.kelime = nn.Sequential(nn.Linear(3 * d, 2 * dk), nn.SiLU(), nn.Dropout(birak))
+        s.giris, s.cikis = nn.Linear(2 * dk, dk, bias=False), nn.Linear(dk, 2 * dk, bias=False)
+        s.cumle = nn.ModuleList([Blok(dk, dk // 64, birak) for _ in range(kat)])
         s.boyut = [len(v) for v in siniflar.values()]
-        s.cikti = nn.Linear(2 * d, 2 * sum(s.boyut))                 # iki sözcük yuvası: ev + ydi
+        s.cikti = nn.Linear(2 * dk, 2 * sum(s.boyut))                 # iki sözcük yuvası: ev + ydi
         a, b, R = 256, 128, len(baglar)
-        s.kok_dugum = nn.Parameter(torch.zeros(1, 1, 2 * d))         # cümlenin sanal kökü
-        s.a_alt, s.a_bas = nn.Sequential(nn.Linear(2 * d, a), nn.SiLU(), nn.Dropout(birak)), nn.Sequential(nn.Linear(2 * d, a), nn.SiLU(), nn.Dropout(birak))
-        s.b_alt, s.b_bas = nn.Sequential(nn.Linear(2 * d, b), nn.SiLU(), nn.Dropout(birak)), nn.Sequential(nn.Linear(2 * d, b), nn.SiLU(), nn.Dropout(birak))
+        s.kok_dugum = nn.Parameter(torch.zeros(1, 1, 2 * dk))         # cümlenin sanal kökü
+        s.a_alt, s.a_bas = nn.Sequential(nn.Linear(2 * dk, a), nn.SiLU(), nn.Dropout(birak)), nn.Sequential(nn.Linear(2 * dk, a), nn.SiLU(), nn.Dropout(birak))
+        s.b_alt, s.b_bas = nn.Sequential(nn.Linear(2 * dk, b), nn.SiLU(), nn.Dropout(birak)), nn.Sequential(nn.Linear(2 * dk, b), nn.SiLU(), nn.Dropout(birak))
         s.a_W, s.a_yan = nn.Parameter(torch.zeros(a, a)), nn.Linear(a, 1)
         s.b_W, s.b_iki = nn.Parameter(torch.zeros(R, b, b)), nn.Linear(2 * b, R)
         nn.init.normal_(s.a_W, std=a ** -1.0)
@@ -100,10 +124,33 @@ class Ag(nn.Module):
         h, m, f = s.gom(X) + s.derlem(D)[:, None], (X == DOLGU)[:, None, None, :], s._donme(X.shape[1], X.device)
         for b in s.blok:
             h = b(h, f, m)
+        if s.nw:
+            h = s._orta(h, X)
+            for b in s.blok2:
+                h = b(h, f, m)
         h = s.son(h)
         c = torch.cat([F.pad(h, (0, 0, 1, 0))[:, :-1], h], -1)       # i-1. ile i. harfin arası
         return h, {"kok": s.kok(c)[..., 0].float(), "ek": s.ek(c)[..., 0].float(), "bolme": s.bolme(h).float(),
                    "lemma": s.lemma(h).float(), "ekle": s.ekle(h).float(), "yaz": s.yaz(h).float(), "yaz_ekle": s.yaz_ekle(h).float()}
+
+    def _orta(s, h, X):
+        """Öbek (boşlukla ya da noktalamayla ayrılan harf dizisi) düzeyinde geniş katmanlar; sonuç öbeğin harflerine geri eklenir.
+        Dizinleme yerine bir-sıcak matris çarpımı (A770 sürücüsü gather/scatter geri yönünde çöküyor)."""
+        bos = (X == DOLGU) | (X == SOZLUK[" "]) | (X == BILINMEYEN) & (torch.arange(X.shape[1], device=X.device) == 0)
+        nk = F.embedding(X, s.noktalama[:, None].float())[..., 0] > .5          # dizinleme A770 sürücüsünü düşürüyor (DEVICE_LOST); embedding çalışıyor
+        onceki_bos, onceki_nk = F.pad(bos, (1, 0), value=True)[:, :-1], F.pad(nk, (1, 0), value=False)[:, :-1]
+        bas = ~bos & (onceki_bos | nk | onceki_nk)
+        no = bas.long().cumsum(1) - 1
+        W = int(no.max()) + 1
+        W = (W + 7) // 8 * 8
+        P = ((no[..., None] == torch.arange(W, device=X.device)) & ~bos[..., None]).to(h.dtype)          # [B, L, W]
+        say = P.sum(1)                                                                                      # [B, W]
+        ilk = P * bas[..., None].to(h.dtype)
+        u = s.yukari(torch.cat([P.transpose(1, 2) @ h / say.clamp(min=1)[..., None], ilk.transpose(1, 2) @ h], -1))
+        f, kapali = s._donme(W, X.device), (say == 0)[:, None, None, :]
+        for b in s.orta:
+            u = b(u, f, kapali)
+        return h + s.asagi(P @ s.orta_son(u))
 
     def kelimeler(s, h, K, AY):
         """K: [B, W, L] kelimenin harflerinde 1; AY: [B, W, W] aynı cümledeyse 1.
